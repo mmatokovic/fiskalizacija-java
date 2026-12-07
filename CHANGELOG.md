@@ -5,6 +5,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- `fiskalizacija-eracun` is published to Maven Central.
+
+### Changed
+- Creating a UBL eRačun, the buyer's ApplicationResponse and exchanging eRačuni with the buyer are out of scope.
+- `KategorijaPdv.E` is the category for an issuer outside the VAT system (e.g. a flat-rate sole trader), as in the
+  official example; `O` is only for supplies outside the scope of VAT.
+
 ## [0.1.0] - 2026-11-24
 
 ### Added

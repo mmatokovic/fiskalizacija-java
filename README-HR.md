@@ -37,6 +37,16 @@ S Maven Centrala:
 
 Za JPMS projekte: `requires io.github.mmatokovic.fiskalizacija;`
 
+Validacija eRačuna i izračun iznosa (`ERacunValidator`, `Iznosi`) su u zasebnom modulu, od verzije 0.2.0:
+
+```xml
+<dependency>
+    <groupId>io.github.mmatokovic.fiskalizacija</groupId>
+    <artifactId>fiskalizacija-eracun</artifactId>
+    <version>0.2.0</version>
+</dependency>
+```
+
 ## Primjer
 
 ```java
@@ -227,17 +237,17 @@ Svaki porezni obveznik ima FINA certifikat, pa ispravan lanac sam nije dovoljan.
 FINA upisuje: u organizationIdentifier (`HR02994650199` u `fiskalcistest`) ili u serialNumber
 (`VATHR-18683136487.341` u Poreznom TLS certifikatu), nikad drugdje u subjektu, koji vlasnik certifikata dijelom bira sam.
 
-## Zasad izvan opsega
+## Izvan opsega
 
-Izrada UBL eRačuna i kupčevog ApplicationResponsea. Biblioteka čita i validira eRačun koji već imate, npr. iz ERP-a
-ili od informacijskog posrednika. Možda dođe kasnije.
+Izrada UBL eRačuna i kupčevog ApplicationResponsea te razmjena eRačuna s kupcem. Biblioteka čita, validira i
+fiskalizira eRačun koji već imate, npr. iz ERP-a ili od informacijskog posrednika.
 
 ## Moduli i API
 
 | Artefakt | Sadržaj |
 |---|---|
 | `fiskalizacija-core` | poruke Fiskalizacije 2.0 i 1.0, čitanje UBL-a, potpis; samo JDK |
-| `fiskalizacija-eracun` | validacija eRačuna prema UBL XSD-u, EN 16931 i HR CIUS pravilima (koristi phax phive-rules) i izračun iznosa računa po EN 16931; još se ne objavljuje |
+| `fiskalizacija-eracun` | validacija eRačuna prema UBL XSD-u, EN 16931 i HR CIUS pravilima (koristi phax phive-rules) i izračun iznosa računa po EN 16931 |
 | `fiskalizacija-spring-boot-starter` | Spring Boot 4 auto-konfiguracija za `B2bClient` i `B2cClient` |
 | `fiskalizacija-examples` | pokretljivi primjeri; ne objavljuje se |
 

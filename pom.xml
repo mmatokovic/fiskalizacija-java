@@ -359,7 +359,6 @@
                             <autoPublish>false</autoPublish>
                             <waitUntil>validated</waitUntil>
                             <excludeArtifacts>
-                                <excludeArtifact>fiskalizacija-eracun</excludeArtifact>
                                 <excludeArtifact>fiskalizacija-examples</excludeArtifact>
                             </excludeArtifacts>
                         </configuration>

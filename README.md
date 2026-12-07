@@ -41,6 +41,16 @@ From Maven Central:
 
 For JPMS projects: `requires io.github.mmatokovic.fiskalizacija;`
 
+eRačun validation and invoice totals (`ERacunValidator`, `Iznosi`) are in a separate module, from version 0.2.0:
+
+```xml
+<dependency>
+    <groupId>io.github.mmatokovic.fiskalizacija</groupId>
+    <artifactId>fiskalizacija-eracun</artifactId>
+    <version>0.2.0</version>
+</dependency>
+```
+
 ## Example
 
 ```java
@@ -232,17 +242,17 @@ Every taxpayer has a FINA certificate, so a valid chain alone is not enough. The
 in organizationIdentifier (`HR02994650199` in `fiskalcistest`) or in serialNumber (`VATHR-18683136487.341` in
 Porezna's TLS certificate), never elsewhere in the subject, part of which the certificate holder chooses.
 
-## Out of scope for now
+## Out of scope
 
-Creating a UBL eRačun and the buyer's ApplicationResponse. The library reads and validates an eRačun you already
-have, e.g. from your ERP or information intermediary. This may come later.
+Creating a UBL eRačun and the buyer's ApplicationResponse, and exchanging eRačuni with the buyer. The library reads,
+validates and fiscalizes an eRačun you already have, e.g. from your ERP or information intermediary.
 
 ## Modules and API
 
 | Artifact | Contents |
 |---|---|
 | `fiskalizacija-core` | Fiskalizacija 2.0 and 1.0 messages, UBL parsing, signing; JDK only |
-| `fiskalizacija-eracun` | eRačun validation against UBL XSD, EN 16931 and HR CIUS rules (uses phax phive-rules), and invoice totals by EN 16931; not published yet |
+| `fiskalizacija-eracun` | eRačun validation against UBL XSD, EN 16931 and HR CIUS rules (uses phax phive-rules), and invoice totals by EN 16931 |
 | `fiskalizacija-spring-boot-starter` | Spring Boot 4 auto-configuration of `B2bClient` and `B2cClient` |
 | `fiskalizacija-examples` | runnable examples; not published |
 
