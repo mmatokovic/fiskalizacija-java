@@ -68,7 +68,7 @@ class IznosiTest {
     }
 
     @Test
-    void izvanSustavaPdvaNemaStopuNiPdv() {
+    void izvanOpsegaPdvaNemaStopuNiPdv() {
         var r = Iznosi.izracunaj(List.of(new StavkaRacuna("Usluga", d("1"), "H87", d("100"), null, KategorijaPdv.O, null, "kpd")), null);
 
         assertEquals(List.of(new PdvPoStopi(KategorijaPdv.O, null, d("100.00"), d("0.00"))), r.pdvPoStopama());

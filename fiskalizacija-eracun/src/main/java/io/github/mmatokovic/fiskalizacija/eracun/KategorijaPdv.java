@@ -6,7 +6,7 @@ public enum KategorijaPdv {
     S,
     /** Nulta stopa. */
     Z,
-    /** Oslobođeno PDV-a; traži razlog oslobođenja. */
+    /** Oslobođeno PDV-a ili izdavatelj nije u sustavu PDV-a (npr. paušalni obrt); traži razlog oslobođenja. */
     E,
     /** Prijenos porezne obveze; traži razlog oslobođenja. */
     AE,
@@ -14,7 +14,7 @@ public enum KategorijaPdv {
     K,
     /** Izvoz izvan EU. */
     G,
-    /** Izvan sustava PDV-a; bez stope. */
+    /** Neoporezivo, izvan opsega PDV-a (HR:O); bez stope. Ne koristi se za izdavatelja koji nije u sustavu PDV-a. */
     O;
 
     boolean imaStopu() {
