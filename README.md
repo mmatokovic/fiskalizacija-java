@@ -281,6 +281,14 @@ The test coverage report is in `fiskalizacija-core/target/site/jacoco/index.html
 
 ## Test environment
 
+### Fina's public DEMO sample
+
+Download the [RSA 3072 fiscalization DEMO sample](https://info.fina.hr/poslovni-digitalni-certifikati/poslovni-certifikati-za-fiskalizaciju/izdavanje-demo-aplikacijskog-certifikata-za-fiskalizaciju-s-duljinom-kljuca-rsa-3k) from Fina and use the password shown there. Keep the
+`.p12` outside the repository. This sample can exercise certificate loading and request signing locally. Run the
+live tests below only with a DEMO certificate and OIB authorised for the Porezna test system.
+
+### Live tests
+
 `B2bTestnoOkruzenjeIT` sends real messages to the Porezna uprava test environment: an issued eRačun followed by
 a payment, a received eRačun followed by a rejection, and a supply without an eRačun. It needs a demo application
 certificate (FINA Demo CA) and the OIB it was issued to; without them the tests are skipped.
