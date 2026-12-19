@@ -271,6 +271,20 @@ Izvještaj o pokrivenosti testovima je u `fiskalizacija-core/target/site/jacoco/
 
 ## Testno okruženje
 
+### Javni Finin DEMO primjer
+
+Preuzmite [RSA 3072 DEMO primjer za fiskalizaciju](https://info.fina.hr/poslovni-digitalni-certifikati/poslovni-certifikati-za-fiskalizaciju/izdavanje-demo-aplikacijskog-certifikata-za-fiskalizaciju-s-duljinom-kljuca-rsa-3k) od Fine i upotrijebite lozinku navedenu na toj stranici.
+Datoteku `.p12` čuvajte izvan repozitorija. Primjer služi za lokalnu provjeru učitavanja certifikata i potpisivanja
+zahtjeva. Testove u nastavku pokrenite samo s DEMO certifikatom i OIB-om ovlaštenima u testnom sustavu Porezne uprave.
+
+`FinaDemoLokalniIT` provjerava B2B zahtjev i B2C ZKI bez poziva CIS-u:
+
+```bash
+FISK_DEMO_P12=/outside/repo/demo.p12 FISK_DEMO_PASSWORD=... ./mvnw -pl fiskalizacija-core verify -Dit.test=FinaDemoLokalniIT
+```
+
+### Testovi prema Poreznoj
+
 `B2bTestnoOkruzenjeIT` šalje stvarne poruke na testno okruženje Porezne uprave: izlazni eRačun pa naplatu,
 ulazni eRačun pa odbijanje, i isporuku bez eRačuna. Treba demo aplikacijski certifikat (FINA Demo CA) i OIB na
 koji je izdan; bez njih se testovi preskaču.
