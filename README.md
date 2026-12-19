@@ -51,6 +51,10 @@ eRačun validation and invoice totals (`ERacunValidator`, `Iznosi`) are in a sep
 </dependency>
 ```
 
+> **KPD 2025 update (1 January 2027).** Passing HR CIUS rule `HR-BR-25` does not confirm that a KPD code is valid
+> on the invoice date. For invoices issued on or after 1 January 2027, review your item-to-KPD mappings against the
+> [Tax Administration's comparison table](https://porezna.gov.hr/fiskalizacija/bezgotovinski-racuni/eracun).
+
 ## Example
 
 ```java
