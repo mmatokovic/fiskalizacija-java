@@ -287,6 +287,12 @@ Download the [RSA 3072 fiscalization DEMO sample](https://info.fina.hr/poslovni-
 `.p12` outside the repository. This sample can exercise certificate loading and request signing locally. Run the
 live tests below only with a DEMO certificate and OIB authorised for the Porezna test system.
 
+`FinaDemoLokalniIT` checks a B2B request and B2C ZKI without contacting CIS:
+
+```bash
+FISK_DEMO_P12=/outside/repo/demo.p12 FISK_DEMO_PASSWORD=... ./mvnw -pl fiskalizacija-core verify -Dit.test=FinaDemoLokalniIT
+```
+
 ### Live tests
 
 `B2bTestnoOkruzenjeIT` sends real messages to the Porezna uprava test environment: an issued eRačun followed by

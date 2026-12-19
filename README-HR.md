@@ -277,6 +277,12 @@ Preuzmite [RSA 3072 DEMO primjer za fiskalizaciju](https://info.fina.hr/poslovni
 Datoteku `.p12` čuvajte izvan repozitorija. Primjer služi za lokalnu provjeru učitavanja certifikata i potpisivanja
 zahtjeva. Testove u nastavku pokrenite samo s DEMO certifikatom i OIB-om ovlaštenima u testnom sustavu Porezne uprave.
 
+`FinaDemoLokalniIT` provjerava B2B zahtjev i B2C ZKI bez poziva CIS-u:
+
+```bash
+FISK_DEMO_P12=/outside/repo/demo.p12 FISK_DEMO_PASSWORD=... ./mvnw -pl fiskalizacija-core verify -Dit.test=FinaDemoLokalniIT
+```
+
 ### Testovi prema Poreznoj
 
 `B2bTestnoOkruzenjeIT` šalje stvarne poruke na testno okruženje Porezne uprave: izlazni eRačun pa naplatu,
