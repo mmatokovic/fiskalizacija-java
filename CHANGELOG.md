@@ -11,6 +11,11 @@ between minor versions.
 - The minimum Java version for all modules is now 21 (breaking change).
 - Update PHIVE rules to 5.1.4 and PHIVE to 13.0.3; HR CIUS validation still selects 1.0.4.
 
+### Fixed
+- The examples distinguish unverified responses from rejections, handle missing error details and report
+  payment only after confirmed invoice acceptance.
+- Run the validation example in a separate JVM with `exec:exec` so Maven can exit without waiting for a worker thread.
+
 ## [0.2.0] - 2026-12-07
 
 ### Added

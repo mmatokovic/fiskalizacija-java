@@ -17,8 +17,9 @@ public final class EvidentiranjeERacuna {
         }
 
         var racun = UblParser.racun(xml);
-        var rezultat = TestnoOkruzenje.klijent().evidentirajERacun(VrstaERacuna.IZLAZNI, racun);
-
-        TestnoOkruzenje.ispisi("eRačun " + racun.brojDokumenta(), rezultat);
+        try (var klijent = TestnoOkruzenje.klijent()) {
+            var rezultat = klijent.evidentirajERacun(VrstaERacuna.IZLAZNI, racun);
+            TestnoOkruzenje.ispisi("eRačun " + racun.brojDokumenta(), rezultat);
+        }
     }
 }

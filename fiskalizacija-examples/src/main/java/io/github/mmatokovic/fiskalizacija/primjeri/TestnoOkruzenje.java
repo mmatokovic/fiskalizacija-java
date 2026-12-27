@@ -1,6 +1,7 @@
 package io.github.mmatokovic.fiskalizacija.primjeri;
 
 import io.github.mmatokovic.fiskalizacija.Okruzenje;
+import io.github.mmatokovic.fiskalizacija.PotpisOdgovora;
 import io.github.mmatokovic.fiskalizacija.Potpisivac;
 import io.github.mmatokovic.fiskalizacija.b2b.B2bClient;
 import io.github.mmatokovic.fiskalizacija.b2b.Rezultat;
@@ -70,20 +71,24 @@ final class TestnoOkruzenje {
     }
 
     static void ispisi(String poruka, Rezultat r) {
-        if (r.prihvacen()) {
-            System.out.println(poruka + ": prihvaćeno, idZahtjeva " + r.idZahtjeva());
-        } else if (r.prihvacenBezProvjerePotpisa()) {
-            System.out.println(poruka + ": prihvaćeno, ali potpis odgovora je " + r.potpisOdgovora());
-        } else {
-            var g = r.greska();
-            System.out.println(poruka + ": odbijeno, " + (g == null ? "bez opisa greške" : g.sifra() + " " + g.opis()));
+        System.out.println(poruka + ": " + ishod(r));
+    }
+
+    static String ishod(Rezultat r) {
+        if (r.potpisOdgovora() != PotpisOdgovora.ISPRAVAN) {
+            return "potpis odgovora je " + r.potpisOdgovora() + ". Provjerite status prije ponovnog slanja.";
         }
+        if (r.prihvacen()) {
+            return "prihvaćeno, idZahtjeva " + r.idZahtjeva();
+        }
+        var g = r.greska();
+        return g == null ? "odbijeno bez opisa greške" : "odbijeno, " + g.sifra() + " " + g.opis();
     }
 
     private static String varijabla(String ime) {
         String vrijednost = System.getenv(ime);
         if (vrijednost == null || vrijednost.isBlank()) {
-            throw new IllegalStateException("Postavite varijablu okoline " + ime + " (vidi README, odjeljak Primjeri)");
+            throw new IllegalStateException("Postavite varijablu okoline " + ime + " (vidi docs/guide-hr.md, odjeljak Primjeri)");
         }
         return vrijednost;
     }

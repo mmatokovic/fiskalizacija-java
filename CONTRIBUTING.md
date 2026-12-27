@@ -6,9 +6,13 @@
 ./mvnw verify        # Windows: mvnw.cmd verify
 ```
 
-Only JDK 21+ is required; the wrapper downloads Maven. Unit tests need no network and no real certificate.
-`B2bTestnoOkruzenjeIT` calls the real Porezna uprava test environment and runs only when `FISK_P12`,
-`FISK_P12_LOZINKA` and `FISK_OIB` are set (see the README). Coverage report: `fiskalizacija-core/target/site/jacoco/index.html`.
+Use JDK 21 or later. The wrapper checks the Maven distribution against its SHA-512 checksum.
+Unit tests use local fixtures and a test certificate. See the [integration guide](docs/guide.md#testing)
+for the optional public Fina DEMO tests and the separate Porezna service tests. Setting `FISK_P12`
+enables calls to the test services, so leave it unset for offline builds.
+
+Run `python3 -B .github/scripts/test_release.py` from the repository root to check release handling and the
+versions in both READMEs. The core coverage report is in `fiskalizacija-core/target/site/jacoco/index.html`.
 
 ## Sources
 
@@ -22,7 +26,8 @@ The library follows the official sources, which are the documentation for its de
 ## Rules
 
 - `fiskalizacija-core` must have no external dependencies, only the JDK.
-- The public API is `io.github.mmatokovic.fiskalizacija` (shared), `io.github.mmatokovic.fiskalizacija.b2b` (Fiskalizacija 2.0) and `io.github.mmatokovic.fiskalizacija.b2c` (Fiskalizacija 1.0); `fiskalizacija-spring-boot-starter` adds
+- The public API is `io.github.mmatokovic.fiskalizacija` (shared), `io.github.mmatokovic.fiskalizacija.b2b` (Fiskalizacija 2.0) and `io.github.mmatokovic.fiskalizacija.b2c` (Fiskalizacija 1.0). `fiskalizacija-eracun` adds
+  `io.github.mmatokovic.fiskalizacija.eracun` and `fiskalizacija-spring-boot-starter` adds
   `io.github.mmatokovic.fiskalizacija.spring`. Everything else goes in `io.github.mmatokovic.fiskalizacija.internal`, which
   `module-info.java` does not export.
 - Write javadoc where it tells the reader something the signature does not. Doclint checks syntax and references.
@@ -34,10 +39,12 @@ The library follows the official sources, which are the documentation for its de
 
 ## Releasing
 
-Releases are cut from `main` with a tag; the version comes from the tag, so nothing is committed back.
+Tag a commit on `main` to set the published version. The default `revision` in `pom.xml` is for local snapshot builds.
 
 1. Rename `## [Unreleased]` in `CHANGELOG.md` to `## [X.Y.Z] - YYYY-MM-DD`, add a new empty `## [Unreleased]`
-   above it, and commit to `main`.
+   above it and update the snapshot for the next development cycle. For a stable release, update both READMEs
+   in the same commit, including the compatibility table, Maven coordinates and Javadoc links. Keep prereleases
+   out of the installation instructions. Verify the changes on `main` before tagging.
 2. Tag the merge commit on `main` and push the tag:
 
    ```bash
