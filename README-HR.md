@@ -3,7 +3,7 @@
 [![build](https://github.com/mmatokovic/fiskalizacija-java/actions/workflows/build.yml/badge.svg)](https://github.com/mmatokovic/fiskalizacija-java/actions/workflows/build.yml)
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.mmatokovic.fiskalizacija/fiskalizacija-core)](https://central.sonatype.com/artifact/io.github.mmatokovic.fiskalizacija/fiskalizacija-core)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-![Java 17+](https://img.shields.io/badge/Java-17%2B-orange)
+![Java 21+](https://img.shields.io/badge/Java-21%2B-orange)
 
 [README in English](README.md)
 
@@ -15,7 +15,7 @@ eIzvještavanje, i **Fiskalizacija 1.0 (B2C)**, odnosno fiskalizacija računa u 
 - Fiskalizacija 1.0 (B2C): računi sa ZKI-jem i JIR-om, poveznica za QR kod, promjena podataka o plaćanju, napojnice i radno vrijeme poslovnog prostora (tehnička specifikacija v2.7)
 - XAdES-B potpis zahtjeva i provjera potpisa odgovora, uključujući lanac do FINA CA
 - Validacija prema službenim XSD shemama prije slanja, OIB s kontrolnom znamenkom pri čitanju UBL-a
-- **Bez vanjskih ovisnosti** u `fiskalizacija-core`: samo JDK 17+ (`java.xml`, `java.xml.crypto`, `java.net.http`)
+- **Bez vanjskih ovisnosti** u `fiskalizacija-core`: samo JDK 21+ (`java.xml`, `java.xml.crypto`, `java.net.http`)
 
 > Status: 0.1.0. Testirano na službenim primjerima Porezne uprave, **još nije testirano protiv
 > testnog okruženja Porezne uprave** (vidi [Otvorena pitanja](#otvorena-pitanja)). Testovi za testno okruženje
@@ -51,8 +51,8 @@ Validacija eRačuna i izračun iznosa (`ERacunValidator`, `Iznosi`) su u zasebno
 > i CreditNote te ne primjenjuje validator za siječanj 2027. Prolaz pravila `HR-BR-25` sam po sebi ne potvrđuje
 > da je KPD šifra važeća na datum računa. Za račune izdane od 1. siječnja 2027. provjerite mapiranje artikala na
 > KPD šifre i nakon EN 16931 validacije primijenite [službeni Schematron za siječanj 2027.](https://porezna.gov.hr/fiskalizacija/bezgotovinski-racuni/eracun)
-> [PHIVE pravila 5.x](https://github.com/phax/phive-rules#news-and-noteworthy) zahtijevaju Javu 21; SDK i dalje
-> cilja Javu 17 i ne koristi tu liniju.
+> [PHIVE pravila 5.x](https://github.com/phax/phive-rules#news-and-noteworthy) zahtijevaju Javu 21; SDK koristi
+> objavljenu verziju PHIVE 5.1.4, koja još ne uključuje pravila 1.0.5.
 
 ## Primjer
 
