@@ -2,11 +2,16 @@ package io.github.mmatokovic.fiskalizacija.b2b;
 
 import io.github.mmatokovic.fiskalizacija.Primjeri;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -14,24 +19,19 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
 
 class UblParserTest {
 
-    @Test
-    void sviSluzbeniPrimjeriSeCitajuBezGresaka() {
-        var neuspjeli = new ArrayList<String>();
-        for (var p : Primjeri.eRacuni()) {
-            var greske = new ArrayList<String>();
-            UblParser.racun(Primjeri.eRacun(p), greske);
-            if (!greske.isEmpty()) {
-                neuspjeli.add(p.getFileName() + ": " + greske);
-            }
-        }
-        assertEquals(20, Primjeri.eRacuni().size());
-        if (!neuspjeli.isEmpty()) {
-            fail(String.join("\n", neuspjeli));
-        }
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("sluzbeniPrimjeri")
+    void sviSluzbeniPrimjeriSeCitajuBezGresaka(String ime) {
+        assertNotNull(UblParser.racun(Primjeri.eRacun(ime)));
+    }
+
+    private static Stream<String> sluzbeniPrimjeri() {
+        var primjeri = Primjeri.eRacuni();
+        assertEquals(20, primjeri.size());
+        return primjeri.stream().map(p -> p.getFileName().toString());
     }
 
     @Test
@@ -96,16 +96,65 @@ class UblParserTest {
                 "raspodjela mora doći iz HRFISK20Data proširenja: " + r.raspodjelaPdv());
     }
 
-    @Test
-    void racunOmotanUStandardBusinessDocumentSeCita() {
-        String ubl = new String(Primjeri.eRacun("eRacun_PDV25.xml"), StandardCharsets.UTF_8).replaceFirst("<\\?xml[^?]*\\?>", "");
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"eRacun_PDV25.xml", "Odobrenje.xml"})
+    void racunOmotanUStandardBusinessDocumentSeCita(String ime) {
+        String ubl = new String(Primjeri.eRacun(ime), StandardCharsets.UTF_8).replaceFirst("<\\?xml[^?]*\\?>", "");
         String sbd = "<StandardBusinessDocument xmlns=\"http://www.unece.org/cefact/namespaces/StandardBusinessDocumentHeader\">"
                 + "<StandardBusinessDocumentHeader><HeaderVersion>1.0</HeaderVersion></StandardBusinessDocumentHeader>"
                 + ubl + "</StandardBusinessDocument>";
 
         var r = UblParser.racun(sbd.getBytes(StandardCharsets.UTF_8));
 
-        assertEquals(UblParser.racun(Primjeri.eRacun("eRacun_PDV25.xml")), r);
+        assertEquals(UblParser.racun(Primjeri.eRacun(ime)), r);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({
+            "eRacun_PDV_NEOP_PP_trosak.xml, HR:PP, 100.00, 25.00, 3.00, 103.00, 128.00",
+            "eRacun_PDV25_i_Neoporeziva_naknada_trosak.xml, HR:N, 100.00, 25.00, 10.00, 110.00, 135.00",
+            "eRacun_PDV_NEOP_POVRATNA_NAKNADA_trosak.xml, HR:POVNAK, 100.00, 25.00, 5.00, 105.00, 130.00",
+            "Racun_za_leasing_PDV_PPMV_aktivacija.xml, HR:PPMV, 10000.00, 2500.00, 2000.00, 12000.00, 14500.00"
+    })
+    void neoporeziviTrosakImaVlastituHrRasclambu(String ime, String oznaka, BigDecimal osnovica, BigDecimal pdv,
+            BigDecimal trosak, BigDecimal bezPdv, BigDecimal zaPlacanje) {
+        var r = UblParser.racun(Primjeri.eRacun(ime));
+
+        var u = r.ukupanIznos();
+        assertEquals(osnovica, u.neto());
+        assertEquals(trosak, u.trosak());
+        assertEquals(bezPdv, u.iznosBezPdv());
+        assertEquals(pdv, u.pdv());
+        assertEquals(zaPlacanje, u.iznosSPdv());
+        assertEquals(zaPlacanje, u.iznosKojiDospijevaZaPlacanje());
+        assertEquals(1, r.troskovi().size());
+        assertEquals(trosak, r.troskovi().getFirst().iznosTrosak());
+        assertEquals("E", r.troskovi().getFirst().kategorijaPdv());
+        assertEquals(oznaka, r.troskovi().getFirst().hrOznakaPorezneKategorije());
+        assertEquals(2, r.raspodjelaPdv().size());
+        var hr = r.raspodjelaPdv().stream().filter(p -> oznaka.equals(p.hrOznakaKategorijaPdv())).findFirst().orElseThrow();
+        var redovniPdv = r.raspodjelaPdv().stream().filter(p -> "HR:PDV25".equals(p.hrOznakaKategorijaPdv())).findFirst().orElseThrow();
+        assertEquals("O", hr.kategorijaPdv());
+        assertEquals(trosak, hr.oporeziviIznos());
+        assertEquals(0, hr.iznosPoreza().signum());
+        assertEquals("S", redovniPdv.kategorijaPdv());
+        assertEquals(osnovica, redovniPdv.oporeziviIznos());
+        assertEquals(pdv, redovniPdv.iznosPoreza());
+    }
+
+    @Test
+    void povratnaNaknadaNaStavciImaIstiUkupniIznosKaoTrosak() {
+        var r = UblParser.racun(Primjeri.eRacun("eRacun_PDV_NEOP_POVRATNA_NAKNADA_stavka.xml"));
+        var trosak = UblParser.racun(Primjeri.eRacun("eRacun_PDV_NEOP_POVRATNA_NAKNADA_trosak.xml"));
+
+        assertEquals(2, r.stavke().size());
+        assertTrue(r.troskovi().isEmpty());
+        assertEquals(new BigDecimal("105.00"), r.ukupanIznos().neto());
+        assertEquals(trosak.ukupanIznos().pdv(), r.ukupanIznos().pdv());
+        assertEquals(trosak.ukupanIznos().iznosKojiDospijevaZaPlacanje(), r.ukupanIznos().iznosKojiDospijevaZaPlacanje());
+        var naknada = r.stavke().get(1);
+        assertEquals("HR:POVNAK", naknada.artiklHrOznakaKategorijaPdv());
+        assertEquals(new BigDecimal("5.00"), naknada.neto());
     }
 
     @Test
