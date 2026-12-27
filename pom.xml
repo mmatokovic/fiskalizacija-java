@@ -331,6 +331,10 @@
     <profiles>
         <profile>
             <id>release</id>
+            <properties>
+                <central.autoPublish>false</central.autoPublish>
+                <central.waitUntil>validated</central.waitUntil>
+            </properties>
             <build>
                 <plugins>
                     <plugin>
@@ -356,8 +360,8 @@
                         <extensions>true</extensions>
                         <configuration>
                             <publishingServerId>central</publishingServerId>
-                            <autoPublish>false</autoPublish>
-                            <waitUntil>validated</waitUntil>
+                            <autoPublish>${central.autoPublish}</autoPublish>
+                            <waitUntil>${central.waitUntil}</waitUntil>
                             <excludeArtifacts>
                                 <excludeArtifact>fiskalizacija-examples</excludeArtifact>
                             </excludeArtifacts>
