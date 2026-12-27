@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.mmatokovic.fiskalizacija.b2b.B2bClient;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.net.URI;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
@@ -39,7 +40,7 @@ class IzvrsniJarTest {
             out.write(core);
         }
         Handlers.register();
-        var url = new URL("jar:nested:" + app.toUri().getRawPath() + "/!BOOT-INF/lib/fiskalizacija-core.jar!/");
+        var url = URI.create("jar:nested:" + app.toUri().getRawPath() + "/!BOOT-INF/lib/fiskalizacija-core.jar!/").toURL();
 
         try (var loader = new URLClassLoader(new URL[]{url}, ClassLoader.getPlatformClassLoader())) {
             var xsd = Class.forName(XSD, true, loader);
