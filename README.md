@@ -17,7 +17,10 @@ eRačun (e-invoices) and eIzvještavanje (e-reporting), and **Fiskalizacija 1.0 
 - Validation against the official XSD schemas before sending, OIB check digit when reading UBL
 - **No external dependencies** in `fiskalizacija-core`: only JDK 21+ (`java.xml`, `java.xml.crypto`, `java.net.http`)
 
-> Status: 0.1.0. Tested against the official Porezna uprava examples, **not yet tested against the
+> **Java compatibility:** the next release and this source branch require Java 21+. The currently published
+> artifacts (including `fiskalizacija-eracun` 0.2.0) retain their Java 17+ baseline.
+>
+> Status: unreleased source. Tested against the official Porezna uprava examples, **not yet tested against the
 > Porezna uprava test environment** (see [Open questions](#open-questions)). Tests for the test environment exist,
 > see [Test environment](#test-environment).
 
