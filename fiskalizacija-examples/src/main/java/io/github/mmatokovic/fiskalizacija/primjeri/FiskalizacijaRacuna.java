@@ -1,10 +1,12 @@
 package io.github.mmatokovic.fiskalizacija.primjeri;
 
+import io.github.mmatokovic.fiskalizacija.PotpisOdgovora;
 import io.github.mmatokovic.fiskalizacija.b2c.BrojRacuna;
 import io.github.mmatokovic.fiskalizacija.b2c.NacinPlacanja;
 import io.github.mmatokovic.fiskalizacija.b2c.Porez;
 import io.github.mmatokovic.fiskalizacija.b2c.QrKod;
 import io.github.mmatokovic.fiskalizacija.b2c.Racun;
+import io.github.mmatokovic.fiskalizacija.b2c.Rezultat;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -26,14 +28,23 @@ public final class FiskalizacijaRacuna {
                 .pdv(List.of(new Porez(new BigDecimal("25.00"), new BigDecimal("10.00"), new BigDecimal("2.50"))))
                 .build();
 
-        var rezultat = TestnoOkruzenje.b2cKlijent().racun(racun);
-
-        if (rezultat.prihvacen()) {
-            System.out.println("JIR: " + rezultat.jir());
-        } else {
-            System.out.println("Bez JIR-a, izdajte račun sa ZKI-jem i pošaljite ga naknadno: " + rezultat.greske());
+        try (var klijent = TestnoOkruzenje.b2cKlijent()) {
+            var rezultat = klijent.racun(racun);
+            System.out.println(ishod(rezultat));
+            System.out.println("ZKI: " + rezultat.zastKod());
+            if (rezultat.prihvacen() && rezultat.jir() != null) {
+                System.out.println("QR:  " + QrKod.poveznica(rezultat, racun));
+            }
         }
-        System.out.println("ZKI: " + rezultat.zastKod());
-        System.out.println("QR:  " + QrKod.poveznica(rezultat, racun));
+    }
+
+    static String ishod(Rezultat rezultat) {
+        if (rezultat.potpisOdgovora() != PotpisOdgovora.ISPRAVAN) {
+            return "Potpis odgovora: " + rezultat.potpisOdgovora() + ". Provjerite status prije ponovnog slanja.";
+        }
+        if (!rezultat.greske().isEmpty()) {
+            return "Greške: " + rezultat.greske();
+        }
+        return rezultat.jir() == null ? "Nedostaje JIR. Provjerite status računa." : "JIR: " + rezultat.jir();
     }
 }
