@@ -45,12 +45,15 @@ Releases are cut from `main` with a tag; the version comes from the tag, so noth
    git push origin vX.Y.Z
    ```
 
-3. The `release` workflow checks that the tag is on `main` and that the changelog has the version, then builds,
-   signs, publishes to Maven Central and waits for publication to complete.
-4. Only after Central confirms publication, the workflow creates a public GitHub release with that changelog section.
-   Tags with a version qualifier are marked as prereleases. A published version can never be removed from Maven Central.
+3. The release workflow accepts new tags pushed by the repository owner on commits reachable from `main`.
+   Use a version such as `v1.0.0` or `v1.0.0-rc.1` with exactly one non-empty changelog entry. Snapshots are rejected.
+4. After verification, the workflow signs and checks the bundle, uploads it to Central and waits for publication
+   before creating the GitHub release. Qualified versions are marked as prereleases.
 
-Manual local deploys using `-Prelease` retain the default validation-only behavior; the tag workflow explicitly enables automatic publication.
+Use **Re-run failed jobs** to resume confirmation or GitHub publication without uploading again. If an upload
+loses its response, check the tag in Central Portal before retrying. Matching published files are reused.
+Partial or conflicting releases stop the workflow. Never move a release tag.
 
-The workflow needs the repository secrets `CENTRAL_USERNAME`, `CENTRAL_TOKEN` (a Central Portal user token),
-`GPG_PRIVATE_KEY` and `GPG_PASSPHRASE`. It runs in the `release` environment, where a required reviewer can be added.
+Keep `CENTRAL_USERNAME`, `CENTRAL_TOKEN`, `GPG_PRIVATE_KEY` and `GPG_PASSPHRASE` in the `release` environment.
+Restrict creation of `v*` tags to release maintainers and protect them against updates and deletion.
+Local `-Prelease` deployments still wait for manual publication. CI uses a disposable key and skips upload.
