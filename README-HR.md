@@ -17,7 +17,10 @@ eIzvještavanje, i **Fiskalizacija 1.0 (B2C)**, odnosno fiskalizacija računa u 
 - Validacija prema službenim XSD shemama prije slanja, OIB s kontrolnom znamenkom pri čitanju UBL-a
 - **Bez vanjskih ovisnosti** u `fiskalizacija-core`: samo JDK 21+ (`java.xml`, `java.xml.crypto`, `java.net.http`)
 
-> Status: 0.1.0. Testirano na službenim primjerima Porezne uprave, **još nije testirano protiv
+> **Kompatibilnost s Javom:** sljedeće izdanje i trenutačni izvorni kod zahtijevaju Javu 21+. Dosad objavljeni
+> artefakti (uključujući `fiskalizacija-eracun` 0.2.0) i dalje podržavaju Javu 17+.
+>
+> Status: neobjavljena verzija. Testirano na službenim primjerima Porezne uprave, **još nije testirano protiv
 > testnog okruženja Porezne uprave** (vidi [Otvorena pitanja](#otvorena-pitanja)). Testovi za testno okruženje
 > postoje, vidi [Testno okruženje](#testno-okruženje).
 
