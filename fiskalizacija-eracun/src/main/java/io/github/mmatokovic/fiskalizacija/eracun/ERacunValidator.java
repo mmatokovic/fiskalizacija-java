@@ -2,9 +2,9 @@ package io.github.mmatokovic.fiskalizacija.eracun;
 
 import com.helger.base.location.ILocation;
 import com.helger.diver.api.coord.DVRCoordinate;
+import com.helger.phive.api.execute.ValidationContext;
 import com.helger.phive.api.execute.ValidationExecutionManager;
 import com.helger.phive.api.executorset.ValidationExecutorSetRegistry;
-import com.helger.phive.api.validity.IValidityDeterminator;
 import com.helger.phive.en16931.EN16931Validation;
 import com.helger.phive.eracun.HReRacunValidation;
 import com.helger.phive.xml.source.IValidationSourceXML;
@@ -53,8 +53,8 @@ public final class ERacunValidator {
         var izvor = ubl == dokument.getDocumentElement()
                 ? ValidationSourceXML.create(null, dokument)
                 : ValidationSourceXML.createPartial(null, ubl);
-        var rezultati = ValidationExecutionManager.executeValidation(IValidityDeterminator.createDefault(),
-                Registar.INSTANCA.getOfID(pravila), izvor, Locale.ROOT);
+        var rezultati = ValidationExecutionManager.executeValidation(
+                Registar.INSTANCA.getOfID(pravila), izvor, ValidationContext.createDefault(Locale.ROOT));
 
         var nalazi = new ArrayList<Nalaz>();
         for (var rezultat : rezultati) {
