@@ -6,7 +6,7 @@
 ./mvnw verify        # Windows: mvnw.cmd verify
 ```
 
-Only JDK 17+ is required; the wrapper downloads Maven. Unit tests need no network and no real certificate.
+Only JDK 21+ is required; the wrapper downloads Maven. Unit tests need no network and no real certificate.
 `B2bTestnoOkruzenjeIT` calls the real Porezna uprava test environment and runs only when `FISK_P12`,
 `FISK_P12_LOZINKA` and `FISK_OIB` are set (see the README). Coverage report: `fiskalizacija-core/target/site/jacoco/index.html`.
 
