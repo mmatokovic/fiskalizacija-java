@@ -47,6 +47,13 @@ Validacija eRačuna i izračun iznosa (`ERacunValidator`, `Iznosi`) su u zasebno
 </dependency>
 ```
 
+> **Izmjene HR CIUS-a i KPD-a (1. siječnja 2027.).** `ERacunValidator` trenutačno koristi HR CIUS 1.0.4 za Invoice
+> i CreditNote te ne primjenjuje validator za siječanj 2027. Prolaz pravila `HR-BR-25` sam po sebi ne potvrđuje
+> da je KPD šifra važeća na datum računa. Za račune izdane od 1. siječnja 2027. provjerite mapiranje artikala na
+> KPD šifre i nakon EN 16931 validacije primijenite [službeni Schematron za siječanj 2027.](https://porezna.gov.hr/fiskalizacija/bezgotovinski-racuni/eracun)
+> [PHIVE pravila 5.x](https://github.com/phax/phive-rules#news-and-noteworthy) zahtijevaju Javu 21; SDK i dalje
+> cilja Javu 17 i ne koristi tu liniju.
+
 ## Primjer
 
 ```java
