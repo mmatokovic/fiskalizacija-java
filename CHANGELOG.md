@@ -1,7 +1,9 @@
 # Changelog
 
-The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
-[Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before 1.0.0 the public API may change between minor versions.
+The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)
+([hrvatski](https://keepachangelog.com/hr/1.1.0/), [izvor prijevoda](https://github.com/olivierlacan/keep-a-changelog/blob/main/source/hr/1.1.0/index.html.haml)).
+Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before 1.0.0 the public API may change
+between minor versions.
 
 ## [Unreleased]
 
