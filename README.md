@@ -3,7 +3,7 @@
 [![build](https://github.com/mmatokovic/fiskalizacija-java/actions/workflows/build.yml/badge.svg)](https://github.com/mmatokovic/fiskalizacija-java/actions/workflows/build.yml)
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.mmatokovic.fiskalizacija/fiskalizacija-core)](https://central.sonatype.com/artifact/io.github.mmatokovic.fiskalizacija/fiskalizacija-core)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-![Java 17+](https://img.shields.io/badge/Java-17%2B-orange)
+![Java 21+](https://img.shields.io/badge/Java-21%2B-orange)
 
 [README na hrvatskom](README-HR.md)
 
@@ -15,9 +15,12 @@ eRačun (e-invoices) and eIzvještavanje (e-reporting), and **Fiskalizacija 1.0 
 - Fiskalizacija 1.0 (B2C): invoices with ZKI and JIR, QR code link, payment data changes, tips and business premises working hours (technical specification v2.7)
 - XAdES-B request signing and response signature verification, including the chain up to the FINA CA
 - Validation against the official XSD schemas before sending, OIB check digit when reading UBL
-- **No external dependencies** in `fiskalizacija-core`: only JDK 17+ (`java.xml`, `java.xml.crypto`, `java.net.http`)
+- **No external dependencies** in `fiskalizacija-core`: only JDK 21+ (`java.xml`, `java.xml.crypto`, `java.net.http`)
 
-> Status: 0.1.0. Tested against the official Porezna uprava examples, **not yet tested against the
+> **Java compatibility:** the next release and this source branch require Java 21+. The currently published
+> artifacts (including `fiskalizacija-eracun` 0.2.0) retain their Java 17+ baseline.
+>
+> Status: unreleased source. Tested against the official Porezna uprava examples, **not yet tested against the
 > Porezna uprava test environment** (see [Open questions](#open-questions)). Tests for the test environment exist,
 > see [Test environment](#test-environment).
 
@@ -51,9 +54,12 @@ eRačun validation and invoice totals (`ERacunValidator`, `Iznosi`) are in a sep
 </dependency>
 ```
 
-> **KPD 2025 update (1 January 2027).** Passing HR CIUS rule `HR-BR-25` does not confirm that a KPD code is valid
-> on the invoice date. For invoices issued on or after 1 January 2027, review your item-to-KPD mappings against the
-> [Tax Administration's comparison table](https://porezna.gov.hr/fiskalizacija/bezgotovinski-racuni/eracun).
+> **HR CIUS / KPD update (1 January 2027).** `ERacunValidator` currently uses HR CIUS 1.0.4 for both Invoice
+> and CreditNote, and does not apply the January 2027 validator. Passing `HR-BR-25` alone does not establish that
+> a KPD code is valid on the invoice date. For invoices issued from 1 January 2027, review your item-to-KPD
+> mappings and run the [official January 2027 Schematron](https://porezna.gov.hr/fiskalizacija/bezgotovinski-racuni/eracun)
+> after EN 16931 validation. The upstream [PHIVE rules 5.x line](https://github.com/phax/phive-rules#news-and-noteworthy)
+> requires Java 21; the SDK uses released PHIVE 5.1.4, which does not include 1.0.5 yet.
 
 ## Example
 

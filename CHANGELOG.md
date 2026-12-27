@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+- The minimum Java version for all modules is now 21 (breaking change).
+- Update PHIVE rules to 5.1.4 and PHIVE to 13.0.3; HR CIUS validation still selects 1.0.4.
+
 ## [0.2.0] - 2026-12-07
 
 ### Added

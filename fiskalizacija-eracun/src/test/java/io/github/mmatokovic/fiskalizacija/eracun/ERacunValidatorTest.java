@@ -41,6 +41,16 @@ class ERacunValidatorTest {
     }
 
     @Test
+    void pogresnaShemaKpdKlasifikacijeKrsiHrBr25() {
+        String xml = primjer("eRacun_PDV25.xml")
+                .replace("listID=\"CG\">62.20.20", "listID=\"ZZ\">62.20.20");
+
+        var r = ERacunValidator.validiraj(xml.getBytes(StandardCharsets.UTF_8));
+
+        assertTrue(r.greske().stream().anyMatch(n -> "HR-BR-25".equals(n.pravilo())), r.greske().toString());
+    }
+
+    @Test
     void greskaNavodiPraviloILokaciju() {
         String xml = primjer("eRacun_PDV25.xml").replace("<cbc:ID>1-P1-1</cbc:ID>", "<cbc:ID></cbc:ID>");
 
