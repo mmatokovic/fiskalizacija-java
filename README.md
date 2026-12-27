@@ -51,9 +51,12 @@ eRačun validation and invoice totals (`ERacunValidator`, `Iznosi`) are in a sep
 </dependency>
 ```
 
-> **KPD 2025 update (1 January 2027).** Passing HR CIUS rule `HR-BR-25` does not confirm that a KPD code is valid
-> on the invoice date. For invoices issued on or after 1 January 2027, review your item-to-KPD mappings against the
-> [Tax Administration's comparison table](https://porezna.gov.hr/fiskalizacija/bezgotovinski-racuni/eracun).
+> **HR CIUS / KPD update (1 January 2027).** `ERacunValidator` currently uses HR CIUS 1.0.4 for both Invoice
+> and CreditNote, and does not apply the January 2027 validator. Passing `HR-BR-25` alone does not establish that
+> a KPD code is valid on the invoice date. For invoices issued from 1 January 2027, review your item-to-KPD
+> mappings and run the [official January 2027 Schematron](https://porezna.gov.hr/fiskalizacija/bezgotovinski-racuni/eracun)
+> after EN 16931 validation. The upstream [PHIVE rules 5.x line](https://github.com/phax/phive-rules#news-and-noteworthy)
+> requires Java 21; this SDK still targets Java 17 and has not adopted that line.
 
 ## Example
 
