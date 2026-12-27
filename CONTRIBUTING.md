@@ -12,7 +12,7 @@ for the optional public Fina DEMO tests and the separate Porezna service tests. 
 enables calls to the test services, so leave it unset for offline builds.
 
 Run `python3 -B .github/scripts/test_release.py` from the repository root to check release handling and the
-versions in both READMEs. The core coverage report is in `fiskalizacija-core/target/site/jacoco/index.html`.
+versions in the README. The core coverage report is in `fiskalizacija-core/target/site/jacoco/index.html`.
 
 ## Sources
 
@@ -34,6 +34,7 @@ The library follows the official sources, which are the documentation for its de
 - Domain names (classes, fields, methods) stay in Croatian and follow the official XSD and specification terms.
 - Every behaviour change comes with a test, preferably against an official Porezna uprava example in
   `src/test/resources/primjeri`.
+- Keep the [English](docs/guide.md) and [Croatian](docs/guide-hr.md) integration guides in sync.
 - Record user-visible changes in [CHANGELOG.md](CHANGELOG.md) under `Unreleased`.
 - The build must pass without compiler or javadoc warnings.
 
@@ -42,7 +43,7 @@ The library follows the official sources, which are the documentation for its de
 Tag a commit on `main` to set the published version. The default `revision` in `pom.xml` is for local snapshot builds.
 
 1. Rename `## [Unreleased]` in `CHANGELOG.md` to `## [X.Y.Z] - YYYY-MM-DD`, add a new empty `## [Unreleased]`
-   above it and update the snapshot for the next development cycle. For a stable release, update both READMEs
+   above it and update the snapshot for the next development cycle. For a stable release, update the README
    in the same commit, including the compatibility table, Maven coordinates and Javadoc links. Keep prereleases
    out of the installation instructions. Verify the changes on `main` before tagging.
 2. Tag the merge commit on `main` and push the tag:

@@ -1,6 +1,17 @@
 # Vodič za integraciju
 
-[Prvi koraci](../README-HR.md) · [English](guide.md) · [Testiranje](#testiranje) · [Primjeri](#primjeri)
+[Prvi koraci](#prvi-koraci) · [English](guide.md) · [Testiranje](#testiranje) · [Primjeri](#primjeri)
+
+## Prvi koraci
+
+U `pom.xml` dodajte [Maven ovisnost](../README.md#installation) za odabrani modul.
+Za [čitanje UBL računa](../README.md#quick-start) dovoljan je `fiskalizacija-core`.
+Za [validaciju eRačuna](#primjeri) koristite `fiskalizacija-eracun`, koji uključuje osnovni modul.
+Oba primjera možete pokrenuti bez certifikata i mrežnog poziva.
+
+> **Ograničenja validacije.** Validator koristi HR CIUS 1.0.4. Prolaz pravila `HR-BR-25` sam po sebi ne potvrđuje
+> valjanost KPD oznake na datum izdavanja računa. Za račune od 1. siječnja 2027. provjerite oznake artikala
+> i primijenite [ažurirana službena pravila](https://porezna.gov.hr/fiskalizacija/bezgotovinski-racuni/eracun).
 
 Koristite jedan klijent po konfiguraciji i zatvorite ga pri gašenju aplikacije. U primjerima klijente zatvaramo nakon poziva.
 Za pozive prema `Okruzenje.TEST` koristite ovlašteni testni certifikat. Lozinke i datoteke PKCS#12 čuvajte izvan repozitorija.
@@ -142,7 +153,7 @@ try (var client = B2cClient.builder(Okruzenje.TEST, potpisivac).build()) {
 
 ## Spring Boot
 
-Pogledajte [osnovnu konfiguraciju](../README-HR.md#spring-boot). Postavka `xsd-validacija` vrijedi za oba klijenta.
+Pogledajte [osnovnu konfiguraciju](../README.md#spring-boot). Postavka `xsd-validacija` vrijedi za oba klijenta.
 Adresu (`adresa`) i vrijeme čekanja (`timeout`, zadano `30s`) postavite zasebno pod `b2b` i `b2c`.
 
 - Za ključ iz HSM-a ili trezora definirajte bean `Potpisivac` umjesto postavke `certifikat`.

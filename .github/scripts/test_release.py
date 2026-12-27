@@ -15,24 +15,22 @@ ID = '28570f16-da32-4c14-bd2e-c1acc0782365'
 
 
 class ReleaseTest(unittest.TestCase):
-    def test_readmes_match_latest_stable_release(self):
+    def test_readme_matches_latest_stable_release(self):
         changelog = Path('CHANGELOG.md').read_text()
         version = re.search(r'^## \[([0-9]+\.[0-9]+\.[0-9]+)\]', changelog, re.MULTILINE)[1]
-        for path in ('README.md', 'README-HR.md'):
-            with self.subTest(path=path):
-                text = Path(path).read_text()
-                dependencies = re.findall(r'```xml\n(.*?)\n```', text, re.DOTALL)
-                self.assertEqual(len(dependencies), len(release.MODULES))
-                modules = set()
-                for block in dependencies:
-                    dep = ElementTree.fromstring(block)
-                    self.assertEqual(dep.findtext('groupId'), release.GROUP)
-                    self.assertEqual(dep.findtext('version'), version)
-                    modules.add(dep.findtext('artifactId'))
-                self.assertEqual(modules, set(release.MODULES))
-                self.assertIn(f'[`{version}`](https://github.com/mmatokovic/fiskalizacija-java/releases/tag/v{version})', text)
-                for module in modules:
-                    self.assertIn(f'/{module}/{version}/{module}-{version}-javadoc.jar', text)
+        text = Path('README.md').read_text()
+        dependencies = re.findall(r'```xml\n(.*?)\n```', text, re.DOTALL)
+        self.assertEqual(len(dependencies), len(release.MODULES))
+        modules = set()
+        for block in dependencies:
+            dep = ElementTree.fromstring(block)
+            self.assertEqual(dep.findtext('groupId'), release.GROUP)
+            self.assertEqual(dep.findtext('version'), version)
+            modules.add(dep.findtext('artifactId'))
+        self.assertEqual(modules, set(release.MODULES))
+        self.assertIn(f'[`{version}`](https://github.com/mmatokovic/fiskalizacija-java/releases/tag/v{version})', text)
+        for module in modules:
+            self.assertIn(f'/{module}/{version}/{module}-{version}-javadoc.jar', text)
 
     def test_notes(self):
         for tag in ('v0.3.0', 'v1.0.0-beta.2', TAG):

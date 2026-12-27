@@ -8,6 +8,7 @@ between minor versions.
 ## [Unreleased]
 
 ### Changed
+- The README now links to separate [English](docs/guide.md) and [Croatian](docs/guide-hr.md) integration guides.
 - The minimum Java version for all modules is now 21 (breaking change).
 - Update PHIVE rules to 5.1.4 and PHIVE to 13.0.3; HR CIUS validation still selects 1.0.4.
 

@@ -4,7 +4,7 @@
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.mmatokovic.fiskalizacija/fiskalizacija-core)](https://central.sonatype.com/artifact/io.github.mmatokovic.fiskalizacija/fiskalizacija-core)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-[Hrvatski](README-HR.md) · [Integration guide](docs/guide.md) · [Changelog](CHANGELOG.md)
+[Dokumentacija na hrvatskom jeziku](docs/guide-hr.md) · [Integration guide](docs/guide.md) · [Changelog](CHANGELOG.md)
 
 Java SDK for Croatian fiscalization. Read UBL invoices, validate eRačuni and send signed requests
 to Porezna uprava. The core client uses only the JDK.
