@@ -65,7 +65,7 @@ public final class SoapPoziv {
             var r = odgovor.get(TimeUnit.NANOSECONDS.convert(timeout), TimeUnit.NANOSECONDS);
             return new Odgovor(r.statusCode(), new String(r.body(), StandardCharsets.UTF_8));
         } catch (TimeoutException e) {
-            var uzrok = new HttpTimeoutException("Istek vremena čekanja na odgovor");
+            var uzrok = new HttpTimeoutException("request timed out");
             throw new FiskalizacijaException("Slanje na " + adresa + " nije uspjelo: " + uzrok.getMessage(), 0, null, uzrok);
         } catch (ExecutionException e) {
             var uzrok = e.getCause();
