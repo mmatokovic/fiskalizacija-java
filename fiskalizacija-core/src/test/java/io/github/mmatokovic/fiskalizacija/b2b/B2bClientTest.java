@@ -26,6 +26,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
 import java.security.PrivateKey;
@@ -40,6 +41,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -58,6 +60,7 @@ class B2bClientTest {
     private final List<String> soapAction = new CopyOnWriteArrayList<>();
     private MockWebServer server;
     private volatile int status;
+    private volatile long odgodaTijela;
     /** Tijelo odgovora; {@value #ID_ZAHTJEVA} se zamjenjuje id-jem primljenog zahtjeva. */
     private volatile String odgovor;
     /** Element odgovora koji lažni servis potpiše nakon zamjene id-ja, ili {@code null} za nepotpisan odgovor. */
@@ -81,7 +84,7 @@ class B2bClientTest {
                     o = potpisi(o, potpisati);
                 }
                 poslano.add(o);
-                return new MockResponse.Builder().code(status).body(o).build();
+                return new MockResponse.Builder().code(status).body(o).bodyDelay(odgodaTijela, TimeUnit.MILLISECONDS).build();
             }
         });
         server.start(InetAddress.getLoopbackAddress(), 0);
@@ -502,6 +505,24 @@ class B2bClientTest {
     }
 
     @Test
+    void timeoutObuhvacaICijeloTijeloOdgovora() {
+        status = 200;
+        odgovor = potpisanOdgovor("EvidentirajNaplatuOdgovor", "<eizv:prihvacenZahtjev>true</eizv:prihvacenZahtjev>");
+        odgodaTijela = 2_000;
+
+        try (var klijent = builder().timeout(Duration.ofMillis(750)).build()) {
+            var e = assertThrows(FiskalizacijaException.class, () -> klijent.evidentirajNaplatu(naplata()));
+
+            assertTrue(e.getCause() instanceof HttpTimeoutException);
+            assertEquals(0, e.httpStatus());
+            assertEquals(1, primljeno.size());
+
+            odgodaTijela = 0;
+            assertTrue(klijent.evidentirajNaplatu(naplata()).prihvacen());
+        }
+    }
+
+    @Test
     void prevelikOdgovorJeIznimka() {
         status = 200;
         odgovor = "<a>" + "x".repeat(11 * 1024 * 1024) + "</a>";
@@ -509,6 +530,7 @@ class B2bClientTest {
         var e = assertThrows(FiskalizacijaException.class, () -> client().evidentirajNaplatu(naplata()));
 
         assertTrue(e.getMessage().contains("veći od"), e.getMessage());
+        assertEquals(200, e.httpStatus());
     }
 
     private B2bClient client() {

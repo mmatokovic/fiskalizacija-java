@@ -13,6 +13,7 @@ between minor versions.
 - Update PHIVE rules to 5.1.4 and PHIVE to 13.0.3; HR CIUS validation still selects 1.0.4.
 
 ### Fixed
+- Apply the configured HTTP timeout to the complete SOAP response, including its body.
 - The examples distinguish unverified responses from rejections, handle missing error details and report
   payment only after confirmed invoice acceptance.
 - Run the validation example in a separate JVM with `exec:exec` so Maven can exit without waiting for a worker thread.
