@@ -32,10 +32,14 @@ public final class Xml {
     }
 
     public static Document parsiraj(byte[] xml) throws ParserConfigurationException, SAXException, IOException {
-        var dbf = DocumentBuilderFactory.newInstance();
+        var dbf = DocumentBuilderFactory.newDefaultInstance();
         dbf.setNamespaceAware(true);
         dbf.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
         dbf.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+        dbf.setXIncludeAware(false);
+        dbf.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+        dbf.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
+        dbf.setAttribute("jdk.xml.maxElementDepth", "256");
         return dbf.newDocumentBuilder().parse(new ByteArrayInputStream(xml));
     }
 

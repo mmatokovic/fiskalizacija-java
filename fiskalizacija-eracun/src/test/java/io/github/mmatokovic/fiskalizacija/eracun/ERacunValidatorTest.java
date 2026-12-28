@@ -97,6 +97,23 @@ class ERacunValidatorTest {
                 ERacunValidator.validiraj("<a/>".getBytes(StandardCharsets.UTF_8)).greske().stream().map(Nalaz::poruka).toList());
     }
 
+    @Test
+    void ogranicavaDubinuXmlDokumenta() {
+        String xml = "<a>".repeat(257) + "</a>".repeat(257);
+        var r = ERacunValidator.validiraj(xml.getBytes(StandardCharsets.UTF_8));
+
+        assertFalse(r.ispravan());
+        assertTrue(r.greske().getFirst().poruka().startsWith("Neispravan XML:"));
+    }
+
+    @Test
+    void neDopustaDoctype() {
+        var r = ERacunValidator.validiraj("<!DOCTYPE a><a/>".getBytes(StandardCharsets.UTF_8));
+
+        assertFalse(r.ispravan());
+        assertTrue(r.greske().getFirst().poruka().startsWith("Neispravan XML:"));
+    }
+
     private static String primjer(String ime) {
         try {
             return uskladi(Files.readString(putanja("/primjeri/eracuni/" + ime)));

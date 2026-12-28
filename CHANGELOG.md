@@ -17,6 +17,9 @@ between minor versions.
   payment only after confirmed invoice acceptance.
 - Run the validation example in a separate JVM with `exec:exec` so Maven can exit without waiting for a worker thread.
 
+### Security
+- XML parsers explicitly disable external resources and limit nesting to 256 elements.
+
 ## [0.2.0] - 2026-12-07
 
 ### Added
