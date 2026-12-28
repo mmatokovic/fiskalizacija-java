@@ -1,20 +1,26 @@
 package io.github.mmatokovic.fiskalizacija.internal.http;
 
 import io.github.mmatokovic.fiskalizacija.FiskalizacijaException;
-import io.github.mmatokovic.fiskalizacija.b2b.Odgovor;
 import io.github.mmatokovic.fiskalizacija.internal.xml.Xml;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
-import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Flow;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /** SOAP omotnica i HTTP POST s ograničenom veličinom odgovora. */
 public final class SoapPoziv {
@@ -48,28 +54,73 @@ public final class SoapPoziv {
     /** @throws FiskalizacijaException ako slanje ne uspije ili je odgovor prevelik */
     public static Odgovor posalji(HttpClient http, URI adresa, Duration timeout, String contentType, String soapAction,
             String soap) {
+        var odgovor = http.sendAsync(HttpRequest.newBuilder(adresa)
+                        .timeout(timeout)
+                        .header("Content-Type", contentType)
+                        .header("SOAPAction", "\"" + soapAction + "\"")
+                        .POST(HttpRequest.BodyPublishers.ofString(soap, StandardCharsets.UTF_8))
+                        .build(),
+                info -> ogranicenoTijelo(info.statusCode()));
         try {
-            var odgovor = http.send(HttpRequest.newBuilder(adresa)
-                            .timeout(timeout)
-                            .header("Content-Type", contentType)
-                            .header("SOAPAction", "\"" + soapAction + "\"")
-                            .POST(HttpRequest.BodyPublishers.ofString(soap, StandardCharsets.UTF_8))
-                            .build(),
-                    HttpResponse.BodyHandlers.ofInputStream());
-            int status = odgovor.statusCode();
-            try (var in = odgovor.body()) {
-                byte[] bajtovi = in.readNBytes(MAKS_ODGOVOR + 1);
-                if (bajtovi.length > MAKS_ODGOVOR) {
-                    throw new FiskalizacijaException("Odgovor je veći od " + MAKS_ODGOVOR + " bajtova (HTTP " + status + ")",
-                            status, null, null);
-                }
-                return new Odgovor(status, new String(bajtovi, StandardCharsets.UTF_8));
+            var r = odgovor.get(TimeUnit.NANOSECONDS.convert(timeout), TimeUnit.NANOSECONDS);
+            return new Odgovor(r.statusCode(), new String(r.body(), StandardCharsets.UTF_8));
+        } catch (TimeoutException e) {
+            var uzrok = new HttpTimeoutException("request timed out");
+            throw new FiskalizacijaException("Slanje na " + adresa + " nije uspjelo: " + uzrok.getMessage(), 0, null, uzrok);
+        } catch (ExecutionException e) {
+            var uzrok = e.getCause();
+            if (uzrok instanceof FiskalizacijaException greska) {
+                throw greska;
             }
-        } catch (IOException e) {
-            throw new FiskalizacijaException("Slanje na " + adresa + " nije uspjelo: " + e.getMessage(), 0, null, e);
+            throw new FiskalizacijaException("Slanje na " + adresa + " nije uspjelo: " + uzrok.getMessage(), 0, null, uzrok);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new FiskalizacijaException("Slanje prekinuto", 0, null, e);
+        } finally {
+            odgovor.cancel(true);
         }
+    }
+
+    private static HttpResponse.BodySubscriber<byte[]> ogranicenoTijelo(int status) {
+        return new HttpResponse.BodySubscriber<>() {
+            private final HttpResponse.BodySubscriber<byte[]> delegat = HttpResponse.BodySubscribers.ofByteArray();
+            private Flow.Subscription pretplata;
+            private long velicina;
+
+            @Override
+            public CompletionStage<byte[]> getBody() {
+                return delegat.getBody();
+            }
+
+            @Override
+            public void onSubscribe(Flow.Subscription s) {
+                pretplata = s;
+                delegat.onSubscribe(s);
+            }
+
+            @Override
+            public void onNext(List<ByteBuffer> dijelovi) {
+                for (var dio : dijelovi) {
+                    velicina += dio.remaining();
+                }
+                if (velicina > MAKS_ODGOVOR) {
+                    delegat.onError(new FiskalizacijaException(
+                            "Odgovor je veći od " + MAKS_ODGOVOR + " bajtova (HTTP " + status + ")", status, null, null));
+                    pretplata.cancel();
+                    return;
+                }
+                delegat.onNext(dijelovi);
+            }
+
+            @Override
+            public void onError(Throwable e) {
+                delegat.onError(e);
+            }
+
+            @Override
+            public void onComplete() {
+                delegat.onComplete();
+            }
+        };
     }
 }
