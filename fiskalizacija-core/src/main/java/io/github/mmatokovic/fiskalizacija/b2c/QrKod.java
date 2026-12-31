@@ -13,12 +13,16 @@ public final class QrKod {
     private static final String ADRESA = "https://porezna.gov.hr/rn";
     private static final DateTimeFormatter DATUM_VRIJEME = DateTimeFormatter.ofPattern("yyyyMMdd_HHmm");
 
+    static boolean ispravanJir(String jir) {
+        return jir != null && jir.matches("[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}");
+    }
+
     private QrKod() {
     }
 
     /** Za fiskalizirani račun. */
     public static String poveznica(String jir, LocalDateTime datVrijeme, BigDecimal iznosUkupno) {
-        if (!jir.matches("[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}")) {
+        if (!ispravanJir(jir)) {
             throw new IllegalArgumentException("Neispravan JIR");
         }
         return poveznica("jir", jir, datVrijeme, iznosUkupno);

@@ -18,6 +18,10 @@ Za pozive prema `Okruzenje.TEST` koristite ovlašteni testni certifikat. Lozinke
 
 ## B2B
 
+Vodič prati `main`. Za objavljeno izdanje pogledajte [dokumentaciju 0.2.0](https://github.com/mmatokovic/fiskalizacija-java/blob/v0.2.0/README.md).
+ Provjera XSD-a zadano je uključena i pri pripremi. Isključuje se s `xsdValidacija(false)`.
+ Prilagođena produkcijska adresa mora koristiti HTTPS.
+
 Primjer [EvidentiranjeERacuna](../fiskalizacija-examples/src/main/java/io/github/mmatokovic/fiskalizacija/primjeri/EvidentiranjeERacuna.java) uključuje validaciju prije slanja.
 U nastavku su ulazni podaci putanja `Path p12`, lozinka `char[] lozinka` i UBL račun `byte[] xml`.
 
@@ -39,8 +43,14 @@ try (var client = B2bClient.builder(Okruzenje.TEST, potpisivac).build()) {
 Otvorenim klijentom prijavite naplatu prema identifikatorima računa. UBL datoteka nije potrebna.
 
 ```java
-client.evidentirajNaplatu(new Naplata("1-P1-1", LocalDate.of(2026, 3, 1), "12345678903", "11111111119",
+var naplataRezultat = client.evidentirajNaplatu(new Naplata("1-P1-1", LocalDate.of(2026, 3, 1), "12345678903", "11111111119",
         LocalDate.of(2026, 3, 15), new BigDecimal("125.00"), NacinPlacanja.T));
+
+if (naplataRezultat.potpisOdgovora() != PotpisOdgovora.ISPRAVAN) {
+    System.err.println(naplataRezultat.potpisOdgovora());
+} else {
+    System.out.println(naplataRezultat.prihvacen());
+}
 ```
 
 ## Ishodi poziva
@@ -55,7 +65,6 @@ client.evidentirajNaplatu(new Naplata("1-P1-1", LocalDate.of(2026, 3, 1), "12345
 | Mreža, timeout, SOAP Fault, odgovor koji nije XML | `FiskalizacijaException` s HTTP statusom i sirovim odgovorom ako su dostupni |
 | Odgovor bez `idZahtjeva` ili s više elemenata odgovora | `FiskalizacijaException` (mogući napad ili greška posrednika) |
 | Potpisivanje ne uspije, npr. ključ koji nije RSA ni EC | `IllegalStateException` |
-| `null` argument | `NullPointerException` |
 
 `Rezultat` uvijek sadrži sirovi potpisani zahtjev i odgovor (`soapZahtjev`, `soapOdgovor`), za arhivu i za
 analizu odbijenih poruka. Provjera potpisa odgovora vraća se kao `PotpisOdgovora`
@@ -74,13 +83,39 @@ Arhivirajte zahtjev, odgovor i vrijeme primitka. Prije ponovnog slanja provjerit
 
 ## Slanje vlastitim HTTP klijentom
 
-Metode `pripremi*` potpisuju i validiraju zahtjev bez slanja, npr. za slanje vlastitim HTTP klijentom, proxyjem
+Ovdje koristite TEST klijent. Uvezite `java.net.http.*`, `java.time.Duration`, `java.io.IOException`,
+`java.nio.charset.StandardCharsets` i `java.util.List`. Obradite prekid i pogreške čitanja u pozivatelju.
+Primjer ograničava broj bajtova. Na JDK-u 21 rok zahtjeva ne ograničava naknadno čitanje toka.
+Za ograničenje vremena koje uključuje tijelo koristite `client.posalji(zahtjev)`.
+
+Pripremljeni objekt vrijedi u memoriji i za isto okruženje. Nakon ponovnog pokretanja prije nove pripreme
+provjerite ishod. Kod isteka vremena, neispravnog odgovora ili nepotvrđenog potpisa ishod je nepoznat.
+Za podršku sačuvajte lokalni ID i ID koji vraća CIS jer se mogu razlikovati. Prazan popis ne dokazuje ovlaštenje.
+
+Metode `pripremi*` potpisuju i po postavkama validiraju zahtjev bez slanja, npr. za slanje vlastitim HTTP klijentom, proxyjem
 ili kroz red poruka. Odgovor se vraća metodi `obradiOdgovor`, koja radi iste provjere kao običan poziv.
 
 ```java
-PripremljeniZahtjev zahtjev = client.pripremiNaplatu(List.of(naplata));
-HttpResponse<String> http = mojHttpKlijent.post(zahtjev.soap());
-Rezultat r = client.obradiOdgovor(zahtjev, http.statusCode(), http.body());
+var okruzenje = Okruzenje.TEST;
+var zahtjev = client.pripremiNaplatu(List.of(naplata));
+var timeout = Duration.ofSeconds(30);
+var post = HttpRequest.newBuilder(okruzenje.adresaB2b())
+        .timeout(timeout)
+        .header("Content-Type", "text/xml; charset=utf-8")
+        .header("SOAPAction", "\"\"")
+        .POST(HttpRequest.BodyPublishers.ofString(zahtjev.soap()))
+        .build();
+try (var http = HttpClient.newBuilder().sslContext(FinaCertifikati.sslContext(okruzenje))
+        .connectTimeout(timeout).build()) {
+    var odgovor = http.send(post, HttpResponse.BodyHandlers.ofInputStream());
+    try (var in = odgovor.body()) {
+        int limit = 10 * 1024 * 1024;
+        byte[] xml = in.readNBytes(limit + 1);
+        if (xml.length > limit) throw new IOException("SOAP > 10 MiB");
+        var r = client.obradiOdgovor(zahtjev, odgovor.statusCode(), new String(xml, StandardCharsets.UTF_8));
+        System.out.println(r.prihvacen());
+    }
+}
 ```
 
 `zahtjev.soap()` šaljite bez izmjena, inače potpis više ne vrijedi, kao HTTP `POST` s headerima
@@ -119,6 +154,11 @@ Racun racun = UblParser.racun(xml, greske);
 
 ## Rezultati validacije
 
+`UblParser` preslikava polja. Traži jedan BT-5 i provjerava currencyID i decimalni zapis prenesenih iznosa.
+Tolerantno čitanje bilježi greške i ostavlja sporne iznose praznima. Zaseban PDV u računovodstvenoj valuti je dopušten.
+Za cjelovitu provjeru koristite validator. Za svaki dokument čitajte `verzijaHrPravila()` iz rezultata.
+`Iznosi.izracunaj` ne uključuje popuste, troškove i posebno zaokruživanje na razini dokumenta.
+
 SDK trenutačno koristi HR CIUS 1.0.4. Za izdanje 0.3.0 čekamo da PHIVE objavi pravila 1.0.5.
 Zatim ćemo testovima potvrditi da se na račune i odobrenja izdane do 31. prosinca 2026. primjenjuje
 verzija 1.0.4, a od 1. siječnja 2027. verzija 1.0.5.
@@ -142,6 +182,11 @@ Invoice ili CreditNote. Ne provjeravaju sadržaj zaglavlja, metapodatke dostave 
 Lokalna validacija nije potvrda prihvata CIS-a ili dokaz dostave.
 
 ## B2C
+
+`echo` provjerava dostupnost. U TEST-u `client.provjera(racun).provjeraIspravna()` traži potvrđen potpis
+i samo v100. Tada je `prihvacen()` i dalje false. Za evidentiranje treba potvrđen odgovor s valjanim JIR-om.
+Pri ponovnom slanju sačuvajte izvorni ZKI, osobito nakon zamjene ključa. Kod mješovite grupe provjerite
+`poslovnice()` pojedinačno. Izostavljena ili zamijenjena poslovnica uzrokuje `FiskalizacijaException`.
 
 Cijeli primjer [FiskalizacijaRacuna](../fiskalizacija-examples/src/main/java/io/github/mmatokovic/fiskalizacija/primjeri/FiskalizacijaRacuna.java) koristi paket
 `io.github.mmatokovic.fiskalizacija.b2c` (v2.7, shema f73). Odgovor može sadržavati JIR i kad
@@ -185,6 +230,11 @@ try (var client = B2cClient.builder(Okruzenje.TEST, potpisivac).build()) {
 | `echo` | provjerava je li servis dostupan |
 
 ## Spring Boot
+
+B2C zahtijeva RSA. B2B podržava RSA ili EC. `izP12` traži jedan privatni ključ. Kod više ključeva odaberite
+alias preko `KeyStore` i predajte ključ i certifikat konstruktoru `Potpisivac`. Za samo jedan klijent ili
+različite ključeve izostavite `fiskalizacija.okruzenje` i sami definirajte željene klijente kao beanove.
+Spring ih zatvara pri gašenju. Nakon zamjene ključa izradite nove klijente i pričekajte dovršetak poziva prije zatvaranja starih.
 
 Pogledajte [osnovnu konfiguraciju](../README.md#spring-boot). Postavka `xsd-validacija` vrijedi za oba klijenta.
 Adresu (`adresa`) i vrijeme čekanja (`timeout`, zadano `30s`) postavite zasebno pod `b2b` i `b2c`.
@@ -264,7 +314,11 @@ Iz korijena repozitorija pokrenite validator u zasebnom JVM-u.
 
 ## Otvorena pitanja
 
-Ovi izbori prate tehničke specifikacije, ali ih još treba potvrditi na testnom okruženju:
+| Operacije | Lokalna provjera | CIS TEST 31. 12. 2026. | Produkcija |
+|---|---|---|---|
+| B2C echo i provjera | simulirani servis | echo i potpisani v100 | bez poziva |
+| B2B ovlaštenja bez OIB-a | službeni primjer i simulirani servis | potvrđen potpis | bez poziva |
+| Ostali poslovni pozivi | simulirani servis | nepotvrđeno | bez poziva |
 
 1. Adresa Fiskalizacije 2.0: `https://cistest.apis-it.hr:8509/FiskalizacijaServiceEprod` (test) i
    `https://cis.porezna-uprava.hr:8509/FiskalizacijaService` (produkcija), ista za eFiskalizaciju i eIzvještavanje

@@ -24,6 +24,32 @@ public final class B2cOdgovori {
     private B2cOdgovori() {
     }
 
+    public static boolean ispravnaStruktura(Element odgovor) {
+        if (!jednoznacno(odgovor, "Zaglavlje", "Jir", "Greske", "PorukaOdgovora", "PoslovniProstoriOdgovor", "PoslovniProstor")
+                || !jednoznacno(Xml.dijete(odgovor, "Zaglavlje"), "IdPoruke")
+                || !jednoznacno(Xml.dijete(odgovor, "PorukaOdgovora"), "SifraPoruke")
+                || !jednoznacno(Xml.dijete(odgovor, "PoslovniProstor"), "RadnoVrijeme")) {
+            return false;
+        }
+        var grupa = Xml.dijete(odgovor, "PoslovniProstoriOdgovor");
+        return grupa == null || Xml.djeca(grupa, "PoslovnicaOdgovor").stream().allMatch(p ->
+                B2cZahtjevi.NS_F73.equals(p.getNamespaceURI()) && jednoznacno(p, "OznPosPr", "PorukaOdgovora", "Greske")
+                        && jednoznacno(Xml.dijete(p, "PorukaOdgovora"), "SifraPoruke"));
+    }
+
+    private static boolean jednoznacno(Element roditelj, String... imena) {
+        if (roditelj == null) {
+            return true;
+        }
+        for (String ime : imena) {
+            var djeca = Xml.djeca(roditelj, ime);
+            if (djeca.size() > 1 || !djeca.isEmpty() && !B2cZahtjevi.NS_F73.equals(djeca.getFirst().getNamespaceURI())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public static List<Greska> greske(Element roditelj) {
         var greske = new ArrayList<Greska>();
         var el = Xml.dijete(roditelj, "Greske");

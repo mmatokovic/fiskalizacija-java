@@ -27,10 +27,10 @@ class IshodTest {
 
     @Test
     void potvrdenJir() {
-        assertEquals("JIR: jir", FiskalizacijaRacuna.ishod(racun(PotpisOdgovora.ISPRAVAN)));
+        assertEquals("JIR: 6b7749c6-56c1-4cf5-b7f7-9f29cebc9f7f", FiskalizacijaRacuna.ishod(racun(PotpisOdgovora.ISPRAVAN)));
     }
 
     private static Rezultat racun(PotpisOdgovora potpis) {
-        return new Rezultat("id", "jir", "zki", null, null, List.of(), List.of(), potpis, 200, "", "", Instant.EPOCH);
+        return new Rezultat("id", "6b7749c6-56c1-4cf5-b7f7-9f29cebc9f7f", "zki", null, null, List.of(), List.of(), potpis, 200, "", "", Instant.EPOCH);
     }
 }

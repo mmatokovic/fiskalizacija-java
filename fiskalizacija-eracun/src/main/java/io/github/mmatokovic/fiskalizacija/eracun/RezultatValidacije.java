@@ -15,8 +15,12 @@ public record RezultatValidacije(List<Nalaz> nalazi, String verzijaHrPravila, Is
     public RezultatValidacije {
         nalazi = List.copyOf(nalazi);
         Objects.requireNonNull(ishod, "ishod");
+        if (ishod == Ishod.ISPRAVAN && nalazi.stream().anyMatch(n -> n.razina() == Nalaz.Razina.GRESKA)) {
+            throw new IllegalArgumentException("Ispravan rezultat ne može sadržavati greške");
+        }
     }
 
+    /** Sažima zadane nalaze bez provjere izvršenih slojeva. */
     public RezultatValidacije(List<Nalaz> nalazi) {
         this(nalazi, null, nalazi.stream().anyMatch(n -> n.razina() == Nalaz.Razina.GRESKA)
                 ? Ishod.NEISPRAVAN : Ishod.ISPRAVAN);
@@ -30,7 +34,7 @@ public record RezultatValidacije(List<Nalaz> nalazi, String verzijaHrPravila, Is
 
     /** Nema grešaka i validacija je završila; upozorenja su dopuštena. */
     public boolean ispravan() {
-        return ishod == Ishod.ISPRAVAN && greske().isEmpty();
+        return ishod == Ishod.ISPRAVAN;
     }
 
     public List<Nalaz> greske() {

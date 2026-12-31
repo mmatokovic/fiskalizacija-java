@@ -11,6 +11,10 @@ Porezna uprava documentation.
 
 ## B2B
 
+This guide tracks `main`. See the [0.2.0 documentation](https://github.com/mmatokovic/fiskalizacija-java/blob/v0.2.0/README.md)
+ for released behaviour. XSD checks are enabled by default, including preparation. Disabling them with
+ `xsdValidacija(false)` bypasses schema checks. Production overrides require HTTPS.
+
 Start with [EvidentiranjeERacuna](../fiskalizacija-examples/src/main/java/io/github/mmatokovic/fiskalizacija/primjeri/EvidentiranjeERacuna.java) for validation before sending.
 The following fragment takes a `Path p12`, a `char[] lozinka` and the UBL invoice as `byte[] xml`.
 
@@ -32,8 +36,14 @@ try (var client = B2bClient.builder(Okruzenje.TEST, potpisivac).build()) {
 With an open client, report payment using the invoice identifiers. No UBL file is needed.
 
 ```java
-client.evidentirajNaplatu(new Naplata("1-P1-1", LocalDate.of(2026, 3, 1), "12345678903", "11111111119",
+var naplataRezultat = client.evidentirajNaplatu(new Naplata("1-P1-1", LocalDate.of(2026, 3, 1), "12345678903", "11111111119",
         LocalDate.of(2026, 3, 15), new BigDecimal("125.00"), NacinPlacanja.T));
+
+if (naplataRezultat.potpisOdgovora() != PotpisOdgovora.ISPRAVAN) {
+    System.err.println(naplataRezultat.potpisOdgovora());
+} else {
+    System.out.println(naplataRezultat.prihvacen());
+}
 ```
 
 ## Outcomes
@@ -48,7 +58,6 @@ client.evidentirajNaplatu(new Naplata("1-P1-1", LocalDate.of(2026, 3, 1), "12345
 | Network, timeout, SOAP Fault, response that is not XML | `FiskalizacijaException` with HTTP status and raw response when available |
 | Response without `idZahtjeva`, or with several response elements | `FiskalizacijaException` (possible attack or a broken intermediary) |
 | Signing fails, e.g. a key that is neither RSA nor EC | `IllegalStateException` |
-| A `null` argument | `NullPointerException` |
 
 `Rezultat` always holds the raw signed request and response (`soapZahtjev`, `soapOdgovor`) for archiving and for
 analysing rejected messages. The response signature check is returned as `PotpisOdgovora`
@@ -67,13 +76,39 @@ Archive the request, response and receipt time. Reconcile uncertain outcomes bef
 
 ## Sending with your own HTTP client
 
-`pripremi*` methods sign and validate a request without sending it, for example to send it through your own
+Use a TEST client here. Import `java.net.http.*`, `java.time.Duration`, `java.io.IOException`,
+`java.nio.charset.StandardCharsets` and `java.util.List`. Handle I/O and interruption in the caller.
+The streaming example caps bytes. The request timeout does not bound subsequent stream reads on JDK 21.
+For a deadline covering the body use `client.posalji(zahtjev)`.
+
+Prepared objects are in-memory and environment-specific. After restart reconcile before preparing again.
+A timeout, malformed response or unverified signature leaves delivery uncertain. Keep both the local ID and
+the CIS ID for support. CIS may return a different ID. An empty authorisation list proves no permission.
+
+`pripremi*` methods sign and optionally validate a request without sending it, for example to send it through your own
 HTTP client, proxy or queue. Hand the response back to `obradiOdgovor`, which runs the same checks as a normal call.
 
 ```java
-PripremljeniZahtjev zahtjev = client.pripremiNaplatu(List.of(naplata));
-HttpResponse<String> http = myHttpClient.post(zahtjev.soap());
-Rezultat r = client.obradiOdgovor(zahtjev, http.statusCode(), http.body());
+var okruzenje = Okruzenje.TEST;
+var zahtjev = client.pripremiNaplatu(List.of(naplata));
+var timeout = Duration.ofSeconds(30);
+var post = HttpRequest.newBuilder(okruzenje.adresaB2b())
+        .timeout(timeout)
+        .header("Content-Type", "text/xml; charset=utf-8")
+        .header("SOAPAction", "\"\"")
+        .POST(HttpRequest.BodyPublishers.ofString(zahtjev.soap()))
+        .build();
+try (var http = HttpClient.newBuilder().sslContext(FinaCertifikati.sslContext(okruzenje))
+        .connectTimeout(timeout).build()) {
+    var odgovor = http.send(post, HttpResponse.BodyHandlers.ofInputStream());
+    try (var in = odgovor.body()) {
+        int limit = 10 * 1024 * 1024;
+        byte[] xml = in.readNBytes(limit + 1);
+        if (xml.length > limit) throw new IOException("SOAP > 10 MiB");
+        var r = client.obradiOdgovor(zahtjev, odgovor.statusCode(), new String(xml, StandardCharsets.UTF_8));
+        System.out.println(r.prihvacen());
+    }
+}
 ```
 
 Send `zahtjev.soap()` unchanged, otherwise the signature is no longer valid, as an HTTP `POST` with the headers
@@ -112,6 +147,11 @@ Racun racun = UblParser.racun(xml, greske);
 
 ## Validation results
 
+`UblParser` maps fields. It requires one BT-5 and checks currencyID and decimal syntax for mapped amounts.
+Tolerant reading records errors and leaves affected amounts null. A separate accounting VAT total is allowed.
+Use the validator for full rule checks. Read `verzijaHrPravila()` from the result for each document.
+`Iznosi.izracunaj` excludes document-level allowances, charges and separate payable rounding.
+
 The SDK currently uses HR CIUS 1.0.4. Release 0.3.0 will wait for PHIVE to publish 1.0.5 and for
 tests to confirm that invoices and credit notes issued before 1 January 2027 still use 1.0.4,
 while those issued on or after that date use 1.0.5.
@@ -135,6 +175,11 @@ direct Invoice or CreditNote payload. They do not validate header contents, deli
 Local validation is not CIS acceptance or proof of delivery.
 
 ## B2C
+
+`echo` checks connectivity. In TEST, `client.provjera(racun).provjeraIspravna()` requires a verified signature
+and only v100. It leaves `prihvacen()` false. Registration requires a verified response with a valid JIR.
+Preserve the original ZKI when resubmitting, especially after key rotation. For mixed groups inspect
+`poslovnice()` and reconcile individually. Missing or substituted premises cause `FiskalizacijaException`.
 
 See [FiskalizacijaRacuna](../fiskalizacija-examples/src/main/java/io/github/mmatokovic/fiskalizacija/primjeri/FiskalizacijaRacuna.java) for the complete example using
 `io.github.mmatokovic.fiskalizacija.b2c` (v2.7, schema f73). A response may contain a JIR even when
@@ -179,6 +224,11 @@ try (var client = B2cClient.builder(Okruzenje.TEST, potpisivac).build()) {
 | `echo` | checks that the service is up |
 
 ## Spring Boot
+
+B2C requires RSA. B2B supports RSA or EC. `izP12` expects one private key. For multiple entries choose an
+alias via `KeyStore` and pass the private key and certificate to `Potpisivac`. For one client or independent
+keys, omit `fiskalizacija.okruzenje` and define the desired client beans manually. Spring closes them at
+shutdown. After replacing a key, recreate clients and let outstanding calls finish before closing old clients.
 
 Start with the [basic configuration](../README.md#spring-boot). The `xsd-validacija` switch applies to both clients.
 Set `adresa` and `timeout` (default `30s`) independently under `b2b` and `b2c`.
@@ -258,7 +308,11 @@ Run the validator in a separate JVM from the repository root.
 
 ## Open questions
 
-The choices below follow the technical specifications; they still need confirming on the test environment:
+| Operations | Local evidence | CIS TEST 31 Dec 2026 | Production |
+|---|---|---|---|
+| B2C echo and check | mock service | echo and signed v100 | no call |
+| B2B authorisations without OIB | official example and mock | verified signature | no call |
+| Other business calls | mock service | unconfirmed | no call |
 
 1. Fiskalizacija 2.0 address: `https://cistest.apis-it.hr:8509/FiskalizacijaServiceEprod` (test) and
    `https://cis.porezna-uprava.hr:8509/FiskalizacijaService` (production), the same for eFiskalizacija and

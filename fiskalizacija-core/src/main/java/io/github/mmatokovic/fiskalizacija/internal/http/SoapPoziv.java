@@ -51,6 +51,50 @@ public final class SoapPoziv {
         return Xml.dodaj(envelope, NS_SOAP, "soapenv:Body");
     }
 
+    public static Element poruka(Document dokument) {
+        var omotnica = dokument.getDocumentElement();
+        if (!NS_SOAP.equals(omotnica.getNamespaceURI()) || !"Envelope".equals(omotnica.getLocalName())) {
+            return null;
+        }
+        var tijela = dokument.getElementsByTagNameNS(NS_SOAP, "Body");
+        if (tijela.getLength() != 1 || tijela.item(0).getParentNode() != omotnica) {
+            return null;
+        }
+        Element poruka = null;
+        for (var n = tijela.item(0).getFirstChild(); n != null; n = n.getNextSibling()) {
+            if (n instanceof Element e) {
+                if (poruka != null) {
+                    return null;
+                }
+                poruka = e;
+            }
+        }
+        if (poruka == null || dokument.getElementsByTagNameNS("*", poruka.getLocalName()).getLength() != 1) {
+            return null;
+        }
+        return poruka;
+    }
+
+    public static Element odgovor(int status, String tijelo, String ime, List<String> prostori) {
+        Document dokument;
+        try {
+            dokument = Xml.parsiraj(tijelo);
+        } catch (Exception e) {
+            throw new FiskalizacijaException("Odgovor nije XML (HTTP " + status + ")", status, tijelo, e);
+        }
+        var el = poruka(dokument);
+        if (el != null && NS_SOAP.equals(el.getNamespaceURI()) && "Fault".equals(el.getLocalName())) {
+            throw new FiskalizacijaException("SOAP Fault: " + Xml.tekst(el, "faultstring")
+                    + " (HTTP " + status + ")", status, tijelo, null);
+        }
+        if (el == null || !ime.equals(el.getLocalName()) || el.getNamespaceURI() == null
+                || !prostori.contains(el.getNamespaceURI())) {
+            throw new FiskalizacijaException("SOAP tijelo mora sadržavati točno jedan " + ime + " (HTTP " + status + ")",
+                    status, tijelo, null);
+        }
+        return el;
+    }
+
     /** @throws FiskalizacijaException ako slanje ne uspije ili je odgovor prevelik */
     public static Odgovor posalji(HttpClient http, URI adresa, Duration timeout, String contentType, String soapAction,
             String soap) {

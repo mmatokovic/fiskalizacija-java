@@ -98,6 +98,16 @@ class B2bClientTest {
     }
 
     @Test
+    void zahtjevSeNePrenosiIzmeduOkruzenja() {
+        try (var test = client(); var produkcija = B2bClient.builder(Okruzenje.PRODUKCIJA, potpisivac).build()) {
+            var zahtjev = produkcija.pripremiNaplatu(List.of(naplata()));
+            assertThrows(IllegalArgumentException.class, () -> test.posalji(zahtjev));
+            assertThrows(IllegalArgumentException.class, () -> test.obradiOdgovor(zahtjev, 200, ""));
+            assertTrue(primljeno.isEmpty());
+        }
+    }
+
+    @Test
     void prihvacenZahtjevSIspravnimPotpisomOdgovora() throws Exception {
         status = 200;
         odgovor = potpisanOdgovor("EvidentirajNaplatuOdgovor", "<eizv:prihvacenZahtjev>true</eizv:prihvacenZahtjev>");
@@ -283,6 +293,26 @@ class B2bClientTest {
     }
 
     @Test
+    void neispravnaOmotnicaSeOdbijaPriPrimitkuIIzArhive() {
+        String ime = "EvidentirajNaplatuOdgovor";
+        String poruka = potpisi(odgovor(ime, "<eizv:prihvacenZahtjev>true</eizv:prihvacenZahtjev>"), ime);
+        try (var c = client()) {
+            var zahtjev = c.pripremiNaplatu(List.of(naplata()));
+            for (String xml : List.of(
+                    poruka.replace("</soapenv:Body>", "<soapenv:Fault/></soapenv:Body>"),
+                    poruka.replace("<soapenv:Body>", "<soapenv:Body/><soapenv:Body>"),
+                    poruka.replace("soapenv:Body", "soapenv:Header"),
+                    poruka.replace("<soapenv:Body>", "<soapenv:Header><EvidentirajNaplatuOdgovor/></soapenv:Header><soapenv:Body>"),
+                    poruka.replace(Zahtjevi.NS_EIZV, Zahtjevi.NS_EFIS),
+                    poruka.replace("soapenv:Envelope", "soapenv:Root"))) {
+                var e = assertThrows(FiskalizacijaException.class, () -> c.obradiOdgovor(zahtjev, 200, xml));
+                assertEquals(xml, e.soapOdgovor());
+                assertEquals(PotpisOdgovora.NEISPRAVAN, c.provjeriOdgovor(xml, Instant.now()));
+            }
+        }
+    }
+
+    @Test
     void idZahtjevaUOdgovoruGeneriraPorezna() {
         status = 200;
         odgovor = potpisanOdgovor("EvidentirajNaplatuOdgovor", "<eizv:prihvacenZahtjev>true</eizv:prihvacenZahtjev>")
@@ -409,7 +439,7 @@ class B2bClientTest {
 
         var el = (org.w3c.dom.Element) Xml.parsiraj(zahtjev.soap())
                 .getElementsByTagNameNS(Zahtjevi.NS_EIZV, "EvidentirajNaplatuZahtjev").item(0);
-        assertEquals(zahtjev.idZahtjeva(), el.getAttributeNS(Zahtjevi.NS_EIZV, "id"));
+        assertEquals(zahtjev.idZahtjeva(), el.getAttributeNS(el.getNamespaceURI(), "id"));
         assertEquals(List.of(), Xsd.greske(el));
         assertEquals(PotpisOdgovora.ISPRAVAN, ProvjeraPotpisa.provjeri(el, Primjeri.sidra(potpisivac), List.of()));
         assertEquals(0, primljeno.size());
@@ -597,7 +627,8 @@ class B2bClientTest {
     }
 
     private static String odgovorElement(String element, String id, String prihvacen) {
-        return "<eizv:" + element + " xmlns:eizv=\"" + Zahtjevi.NS_EIZV + "\" eizv:id=\"" + id + "\">"
+        String ns = element.equals("EvidentirajERacunOdgovor") ? Zahtjevi.NS_EFIS : Zahtjevi.NS_EIZV;
+        return "<eizv:" + element + " xmlns:eizv=\"" + ns + "\" eizv:id=\"" + id + "\">"
                 + "<eizv:datumVrijemeSlanja>2026-03-02T10:30:16+01:00</eizv:datumVrijemeSlanja>"
                 + "<eizv:Odgovor><eizv:idZahtjeva>" + ID_ZAHTJEVA + "</eizv:idZahtjeva>" + prihvacen + "</eizv:Odgovor>"
                 + "</eizv:" + element + ">";
@@ -606,8 +637,8 @@ class B2bClientTest {
     private String potpisi(String xml, String element) {
         try {
             var doc = Xml.parsiraj(xml);
-            var el = (org.w3c.dom.Element) doc.getElementsByTagNameNS(Zahtjevi.NS_EIZV, element).item(0);
-            Xades.potpisi(el, el.getAttributeNS(Zahtjevi.NS_EIZV, "id"), potpisivacOdgovora, Clock.systemUTC());
+            var el = (org.w3c.dom.Element) doc.getElementsByTagNameNS("*", element).item(0);
+            Xades.potpisi(el, el.getAttributeNS(el.getNamespaceURI(), "id"), potpisivacOdgovora, Clock.systemUTC());
             return Xml.serijaliziraj(doc);
         } catch (Exception e) {
             throw new IllegalStateException(e);

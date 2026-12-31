@@ -33,12 +33,12 @@ public final class Potpisivac {
     }
 
     /**
-     * Učitava prvi ključ iz PKCS#12 datoteke kakvu izdaje FINA.
+     * Učitava jedini privatni ključ iz PKCS#12 datoteke kakvu izdaje FINA.
      *
      * @param datoteka PKCS#12 datoteka
      * @param lozinka  lozinka datoteke i ključa
      * @return potpisivač
-     * @throws IllegalArgumentException ako se datoteka ne može pročitati ili ne sadrži privatni ključ
+     * @throws IllegalArgumentException ako se datoteka ne može pročitati ili ne sadrži točno jedan privatni ključ
      */
     public static Potpisivac izP12(Path datoteka, char[] lozinka) {
         try (var in = Files.newInputStream(datoteka)) {
@@ -49,23 +49,31 @@ public final class Potpisivac {
     }
 
     /**
-     * Učitava prvi ključ iz PKCS#12 sadržaja; tok se ne zatvara.
+     * Učitava jedini privatni ključ iz PKCS#12 sadržaja; tok se ne zatvara.
      *
      * @param in      PKCS#12 sadržaj
      * @param lozinka lozinka sadržaja i ključa
      * @return potpisivač
-     * @throws IllegalArgumentException ako sadržaj nije ispravan PKCS#12 ili ne sadrži privatni ključ
+     * @throws IllegalArgumentException ako sadržaj nije ispravan PKCS#12 ili ne sadrži točno jedan privatni ključ
      */
     public static Potpisivac izP12(InputStream in, char[] lozinka) {
         try {
             var ks = KeyStore.getInstance("PKCS12");
             ks.load(in, lozinka);
-            for (String alias : Collections.list(ks.aliases())) {
-                if (ks.isKeyEntry(alias)) {
-                    return new Potpisivac((PrivateKey) ks.getKey(alias, lozinka), (X509Certificate) ks.getCertificate(alias));
+            var kljucevi = Collections.list(ks.aliases());
+            String odabrani = null;
+            for (String alias : kljucevi) {
+                if (ks.entryInstanceOf(alias, KeyStore.PrivateKeyEntry.class)) {
+                    if (odabrani != null) {
+                        throw new IllegalArgumentException("PKCS#12 sadrži više privatnih ključeva");
+                    }
+                    odabrani = alias;
                 }
             }
-            throw new IllegalArgumentException("PKCS#12 ne sadrži privatni ključ");
+            if (odabrani == null) {
+                throw new IllegalArgumentException("PKCS#12 ne sadrži privatni ključ");
+            }
+            return new Potpisivac((PrivateKey) ks.getKey(odabrani, lozinka), (X509Certificate) ks.getCertificate(odabrani));
         } catch (GeneralSecurityException | IOException e) {
             throw new IllegalArgumentException("Ne mogu učitati PKCS#12: " + e.getMessage(), e);
         }

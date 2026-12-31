@@ -56,9 +56,16 @@ public record Rezultat(
             return false;
         }
         if (!poslovnice.isEmpty()) {
-            return poslovnice.stream().allMatch(p -> p.poruka() != null && p.greske().isEmpty());
+            return poslovnice.stream().allMatch(p -> p.greske().isEmpty() && p.poruka() != null
+                    && "p003".equals(p.poruka().sifraPoruke()));
         }
-        return jir != null || poruka != null || radnoVrijeme != null;
+        return jir != null ? QrKod.ispravanJir(jir) : poruka != null || radnoVrijeme != null;
+    }
+
+    /** Potpisan pozitivan rezultat TEST provjere (v100), bez evidentiranja računa. */
+    public boolean provjeraIspravna() {
+        return potpisOdgovora == PotpisOdgovora.ISPRAVAN && greske.size() == 1
+                && "v100".equals(greske.getFirst().sifra());
     }
 
     /** Bez sirovih SOAP poruka, koje sadrže OIB-e, iznose i certifikat. */

@@ -69,6 +69,14 @@ class ERacunValidatorTest {
     }
 
     @Test
+    void ispravanIshodNeSmijeImatiGreske() {
+        var nalazi = List.of(new Nalaz(Nalaz.Razina.GRESKA, null, "x", null));
+        assertThrows(IllegalArgumentException.class,
+                () -> new RezultatValidacije(nalazi, null, RezultatValidacije.Ishod.ISPRAVAN));
+        assertFalse(new RezultatValidacije(nalazi).ispravan());
+    }
+
+    @Test
     void hrvatskaEkstenzijaOdobrenjaSeProvjeravaPremaXsd() {
         String xml = primjer("Odobrenje.xml").replace("<ext:UBLExtensions>", """
                 <ext:UBLExtensions>

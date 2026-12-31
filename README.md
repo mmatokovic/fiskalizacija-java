@@ -41,12 +41,17 @@ Release 0.3.0 will wait for PHIVE to publish HR CIUS 1.0.5 support and for the S
 
 ## Installation
 
+The dependencies below install [0.2.0](https://github.com/mmatokovic/fiskalizacija-java/blob/v0.2.0/README.md).
+The guides track `main`. HR extension XSD validation, strict currency checks, complete group confirmation
+and signed acceptance before using a JIR in QR links are changes since 0.2.0.
+On 0.2.0, check the signature and the JIR yourself before printing a QR link.
+
 Choose the module you need. Both the validator and the Spring Boot starter bring in the core client.
 
 | Module | Use it for | API |
 |---|---|---|
 | `fiskalizacija-core` | UBL parsing, signing and SOAP clients | [Javadoc (JAR)](https://repo.maven.apache.org/maven2/io/github/mmatokovic/fiskalizacija/fiskalizacija-core/0.2.0/fiskalizacija-core-0.2.0-javadoc.jar) |
-| `fiskalizacija-eracun` | UBL and HR EXT XSD, EN 16931, HR CIUS and invoice totals | [Javadoc (JAR)](https://repo.maven.apache.org/maven2/io/github/mmatokovic/fiskalizacija/fiskalizacija-eracun/0.2.0/fiskalizacija-eracun-0.2.0-javadoc.jar) |
+| `fiskalizacija-eracun` | UBL XSD, EN 16931, HR CIUS and invoice totals | [Javadoc (JAR)](https://repo.maven.apache.org/maven2/io/github/mmatokovic/fiskalizacija/fiskalizacija-eracun/0.2.0/fiskalizacija-eracun-0.2.0-javadoc.jar) |
 | `fiskalizacija-spring-boot-starter` | Spring Boot 4 auto-configuration | [Javadoc (JAR)](https://repo.maven.apache.org/maven2/io/github/mmatokovic/fiskalizacija/fiskalizacija-spring-boot-starter/0.2.0/fiskalizacija-spring-boot-starter-0.2.0-javadoc.jar) |
 
 ```xml

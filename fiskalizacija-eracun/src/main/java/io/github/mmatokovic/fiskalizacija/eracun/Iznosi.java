@@ -11,6 +11,8 @@ import java.util.Objects;
  * Iznosi računa izračunati po pravilima EN 16931: PDV se računa na zbroj osnovica po kategoriji i stopi (BR-CO-17),
  * a ne zbrajanjem PDV-a po stavkama. Zaokružuje se na cent, polovica prema gore.
  *
+ * Izračun ne uključuje popuste, troškove ni zasebno zaokruživanje na razini dokumenta.
+ *
  * @param pdvPoStopama raščlamba PDV-a (BG-23), redom kojim se kategorije i stope prvi put pojavljuju u stavkama
  * @param zbrojNeto    zbroj neto iznosa stavki (BT-106)
  * @param iznosBezPdv  iznos bez PDV-a (BT-109)

@@ -87,8 +87,8 @@ public final class UblParser {
      * @throws UblException ako dokument ne sadrži Invoice ni CreditNote
      */
     public static Racun racun(Document dokument, List<String> greske) {
-        var c = new Citac(greske);
         var root = izdvoji(dokument);
+        var c = new Citac(root, greske);
         boolean invoice = "Invoice".equals(root.getLocalName());
         var prethodni = prethodniRacuni(c, root);
         var izdavatelj = izdavatelj(c, root);
@@ -106,7 +106,7 @@ public final class UblParser {
                 c.obvezanTekst(root, "cbc:ID", "BT-1 broj računa"),
                 c.datum(root, "cbc:IssueDate", "BT-2 datum izdavanja", true),
                 vrstaDokumenta,
-                c.obvezanTekst(root, "cbc:DocumentCurrencyCode", "BT-5 valuta"),
+                c.valuta,
                 // CreditNote nema cbc:DueDate; specifikacija navodi samo Invoice, pa se uzima rok plaćanja iz PaymentMeans
                 c.datum(root, invoice ? "cbc:DueDate" : "cac:PaymentMeans/cbc:PaymentDueDate", "BT-9 datum dospijeća", false),
                 c.obvezanTekst(root, "cbc:ProfileID", "BT-23 vrsta poslovnog procesa"),
@@ -203,7 +203,8 @@ public final class UblParser {
     }
 
     private static DokumentUkupanIznos ukupanIznos(Citac c, Element root) {
-        var iznosi = c.cvorovi(root, "cac:TaxTotal/cbc:TaxAmount[@currencyID = ../../cbc:DocumentCurrencyCode]");
+        var iznosi = c.cvorovi(root, "cac:TaxTotal/cbc:TaxAmount").stream()
+                .filter(c::uValutiRacuna).toList();
         BigDecimal pdv = null;
         if (iznosi.size() == 1) {
             pdv = c.broj(iznosi.getFirst(), ".", "BT-110 ukupni PDV", true);
@@ -211,14 +212,14 @@ public final class UblParser {
             c.greske.add("Očekuje se točno jedan BT-110 ukupni PDV u valuti računa");
         }
         return new DokumentUkupanIznos(
-                c.broj(root, "cac:LegalMonetaryTotal/cbc:LineExtensionAmount", "BT-106 zbroj neto iznosa stavki", true),
-                c.broj(root, "cac:LegalMonetaryTotal/cbc:AllowanceTotalAmount", "BT-107", false),
-                c.broj(root, "cac:LegalMonetaryTotal/cbc:ChargeTotalAmount", "BT-108", false),
-                c.broj(root, "cac:LegalMonetaryTotal/cbc:TaxExclusiveAmount", "BT-109 iznos bez PDV-a", true),
+                c.iznos(root, "cac:LegalMonetaryTotal/cbc:LineExtensionAmount", "BT-106 zbroj neto iznosa stavki", true),
+                c.iznos(root, "cac:LegalMonetaryTotal/cbc:AllowanceTotalAmount", "BT-107", false),
+                c.iznos(root, "cac:LegalMonetaryTotal/cbc:ChargeTotalAmount", "BT-108", false),
+                c.iznos(root, "cac:LegalMonetaryTotal/cbc:TaxExclusiveAmount", "BT-109 iznos bez PDV-a", true),
                 pdv,
-                c.broj(root, "cac:LegalMonetaryTotal/cbc:TaxInclusiveAmount", "BT-112 iznos s PDV-om", true),
-                c.broj(root, "cac:LegalMonetaryTotal/cbc:PrepaidAmount", "BT-113", false),
-                c.broj(root, "cac:LegalMonetaryTotal/cbc:PayableAmount", "BT-115 iznos za plaćanje", true));
+                c.iznos(root, "cac:LegalMonetaryTotal/cbc:TaxInclusiveAmount", "BT-112 iznos s PDV-om", true),
+                c.iznos(root, "cac:LegalMonetaryTotal/cbc:PrepaidAmount", "BT-113", false),
+                c.iznos(root, "cac:LegalMonetaryTotal/cbc:PayableAmount", "BT-115 iznos za plaćanje", true));
     }
 
     private static List<RaspodjelaPdv> raspodjelaPdv(Citac c, Element root) {
@@ -227,8 +228,8 @@ public final class UblParser {
                 ? hrRaspodjela.stream().map(n -> hrRaspodjela(c, root, n)).toList()
                 : c.cvorovi(root, "cac:TaxTotal/cac:TaxSubtotal").stream().map(n -> new RaspodjelaPdv(
                         c.obvezanTekst(n, "cac:TaxCategory/cbc:ID", "BT-118 kategorija PDV-a"),
-                        c.broj(n, "cbc:TaxableAmount", "BT-116 oporezivi iznos", true),
-                        c.broj(n, "cbc:TaxAmount", "BT-117 iznos poreza", true),
+                        c.iznos(n, "cbc:TaxableAmount", "BT-116 oporezivi iznos", true),
+                        c.iznos(n, "cbc:TaxAmount", "BT-117 iznos poreza", true),
                         c.broj(n, "cac:TaxCategory/cbc:Percent", "BT-119 stopa", false),
                         c.tekst(n, "cac:TaxCategory/cbc:TaxExemptionReasonCode"),
                         c.tekst(n, "cac:TaxCategory/cbc:TaxExemptionReason"),
@@ -251,8 +252,8 @@ public final class UblParser {
                 tekstRazloga = tekstRazloga != null ? tekstRazloga : c.tekst(standardna, "cbc:TaxExemptionReason");
             }
         }
-        return new RaspodjelaPdv(kategorija, c.broj(n, "cbc:TaxableAmount", "HR-BT-16 oporezivi iznos", true),
-                c.broj(n, "cbc:TaxAmount", "HR-BT-17 iznos poreza", true), stopa, razlog, tekstRazloga,
+        return new RaspodjelaPdv(kategorija, c.iznos(n, "cbc:TaxableAmount", "HR-BT-16 oporezivi iznos", true),
+                c.iznos(n, "cbc:TaxAmount", "HR-BT-17 iznos poreza", true), stopa, razlog, tekstRazloga,
                 c.tekst(n, "hrextac:HRTaxCategory/cbc:Name"));
     }
 
@@ -270,7 +271,7 @@ public final class UblParser {
     private static List<DokumentPopust> popusti(Citac c, Element root) {
         return c.cvorovi(root, "cac:AllowanceCharge[normalize-space(cbc:ChargeIndicator)='false' or normalize-space(cbc:ChargeIndicator)='0']").stream()
                 .map(n -> new DokumentPopust(
-                        c.broj(n, "cbc:Amount", "BT-92 iznos popusta", true),
+                        c.iznos(n, "cbc:Amount", "BT-92 iznos popusta", true),
                         c.obvezanTekst(n, "cac:TaxCategory/cbc:ID", "BT-95 kategorija PDV-a popusta"),
                         c.broj(n, "cac:TaxCategory/cbc:Percent", "BT-96", false),
                         c.tekst(n, "cbc:AllowanceChargeReason"),
@@ -281,7 +282,7 @@ public final class UblParser {
     private static List<DokumentTrosak> troskovi(Citac c, Element root) {
         return c.cvorovi(root, "cac:AllowanceCharge[normalize-space(cbc:ChargeIndicator)='true' or normalize-space(cbc:ChargeIndicator)='1']").stream()
                 .map(n -> new DokumentTrosak(
-                        c.broj(n, "cbc:Amount", "BT-99 iznos troška", true),
+                        c.iznos(n, "cbc:Amount", "BT-99 iznos troška", true),
                         c.obvezanTekst(n, "cac:TaxCategory/cbc:ID", "BT-102 kategorija PDV-a troška"),
                         c.tekst(n, "cac:TaxCategory/cbc:Name"),
                         c.broj(n, "cac:TaxCategory/cbc:Percent", "BT-103", false),
@@ -296,9 +297,9 @@ public final class UblParser {
                 .map(n -> new Stavka(
                         c.broj(n, kolicina, "BT-129 količina", true),
                         c.obvezanTekst(n, kolicina + "/@unitCode", "BT-130 jedinica mjere"),
-                        c.broj(n, "cbc:LineExtensionAmount", "BT-131 neto iznos stavke", true),
-                        c.broj(n, "cac:Price/cbc:PriceAmount", "BT-146 neto cijena", true),
-                        c.broj(n, "cac:Price/cac:AllowanceCharge/cbc:BaseAmount", "BT-148", false),
+                        c.iznos(n, "cbc:LineExtensionAmount", "BT-131 neto iznos stavke", true),
+                        c.iznos(n, "cac:Price/cbc:PriceAmount", "BT-146 neto cijena", true),
+                        c.iznos(n, "cac:Price/cac:AllowanceCharge/cbc:BaseAmount", "BT-148", false),
                         c.broj(n, "cac:Price/cbc:BaseQuantity", "BT-149", false),
                         c.tekst(n, "cac:Price/cbc:BaseQuantity/@unitCode"),
                         c.obvezanTekst(n, "cac:Item/cac:ClassifiedTaxCategory/cbc:ID", "BT-151 kategorija PDV-a stavke"),
@@ -340,7 +341,9 @@ public final class UblParser {
         private final XPath xp = XPathFactory.newInstance().newXPath();
         private final List<String> greske;
 
-        Citac(List<String> greske) {
+        private final String valuta;
+
+        Citac(Element root, List<String> greske) {
             this.greske = greske;
             xp.setNamespaceContext(new NamespaceContext() {
                 public String getNamespaceURI(String prefix) {
@@ -355,6 +358,13 @@ public final class UblParser {
                     return null;
                 }
             });
+            var valute = cvorovi(root, "cbc:DocumentCurrencyCode");
+            if (valute.size() != 1) {
+                greske.add("Očekuje se točno jedna BT-5 valuta računa");
+                valuta = null;
+            } else {
+                valuta = obvezanTekst(root, "cbc:DocumentCurrencyCode", "BT-5 valuta");
+            }
         }
 
         Node cvor(Node ctx, String putanja) {
@@ -395,9 +405,29 @@ public final class UblParser {
             return t;
         }
 
+        boolean uValutiRacuna(Node n) {
+            return valuta != null && valuta.equals(((Element) n).getAttribute("currencyID"));
+        }
+
+        BigDecimal iznos(Node ctx, String putanja, String opis, boolean obvezno) {
+            var iznosi = cvorovi(ctx, putanja);
+            if (iznosi.isEmpty() && !obvezno) {
+                return null;
+            }
+            if (iznosi.size() != 1 || !uValutiRacuna(iznosi.getFirst())) {
+                greske.add("Očekuje se točno jedan " + opis + " u valuti računa");
+                return null;
+            }
+            return broj(iznosi.getFirst(), ".", opis, true);
+        }
+
         BigDecimal broj(Node ctx, String putanja, String opis, boolean obvezno) {
             String t = obvezno ? obvezanTekst(ctx, putanja, opis) : tekst(ctx, putanja);
             if (t == null) {
+                return null;
+            }
+            if (!t.matches("[+-]?(?:[0-9]+(?:[.][0-9]*)?|[.][0-9]+)")) {
+                greske.add("Neispravan decimalni zapis za " + opis);
                 return null;
             }
             try {

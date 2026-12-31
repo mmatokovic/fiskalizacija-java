@@ -56,16 +56,9 @@ public final class B2bClient implements AutoCloseable {
         this.http = b.postavke.httpClient();
     }
 
-    /** Na JDK 21+ zatvara HTTP klijent i čeka poslane zahtjeve; na JDK 17 ne radi ništa. */
     @Override
     public void close() {
-        if (http instanceof AutoCloseable c) {
-            try {
-                c.close();
-            } catch (Exception e) {
-                throw new IllegalStateException(e);
-            }
-        }
+        http.close();
     }
 
     /** Okruženje određuje adresu servisa i povjerljive FINA certifikate; {@code potpisivac} potpisuje zahtjeve. */
@@ -190,7 +183,11 @@ public final class B2bClient implements AutoCloseable {
         var odgovor = SoapPoziv.posalji(http, postavke.adresa(), postavke.timeout(), "text/xml; charset=utf-8", "", zahtjev.soap());
         Instant primljeno = postavke.sat().instant();
         var odgovorEl = odgovorElement(zahtjev.odgovorElement(), odgovor.status(), odgovor.tijelo());
-        var oibi = Xml.djeca(odgovorEl, "ovlasteniOib").stream()
+        var elementi = Xml.djeca(odgovorEl, "ovlasteniOib");
+        if (elementi.stream().anyMatch(e -> !odgovorEl.getNamespaceURI().equals(e.getNamespaceURI()))) {
+            throw new FiskalizacijaException("Neispravan ovlasteniOib", odgovor.status(), odgovor.tijelo(), null);
+        }
+        var oibi = elementi.stream()
                 .map(e -> e.getTextContent().strip())
                 .filter(t -> !t.isEmpty())
                 .toList();
@@ -199,7 +196,7 @@ public final class B2bClient implements AutoCloseable {
     }
 
     /**
-     * Potpisuje i validira {@code EvidentirajERacunZahtjev} bez slanja, npr. za slanje vlastitim HTTP klijentom.
+     * Potpisuje i uz uključenu XSD provjeru validira {@code EvidentirajERacunZahtjev} bez slanja, npr. za slanje vlastitim HTTP klijentom.
      *
      * @throws NeispravanZahtjevException ako poruka ne prolazi XSD shemu
      */
@@ -230,7 +227,7 @@ public final class B2bClient implements AutoCloseable {
                 throw new NeispravanZahtjevException(greske);
             }
         }
-        return new PripremljeniZahtjev(zahtjev.id(), Xml.serijaliziraj(zahtjev.dokument()), odgovorElement);
+        return new PripremljeniZahtjev(postavke.okruzenje(), zahtjev.id(), Xml.serijaliziraj(zahtjev.dokument()), odgovorElement);
     }
 
     /**
@@ -239,6 +236,7 @@ public final class B2bClient implements AutoCloseable {
      * @throws FiskalizacijaException ako poziv ne uspije ili odgovor nije valjan fiskalizacijski odgovor
      */
     public Rezultat posalji(PripremljeniZahtjev zahtjev) {
+        zahtjev.provjeriOkruzenje(postavke.okruzenje());
         var odgovor = SoapPoziv.posalji(http, postavke.adresa(), postavke.timeout(), "text/xml; charset=utf-8", "", zahtjev.soap());
         return obradiOdgovor(zahtjev, odgovor.status(), odgovor.tijelo());
     }
@@ -250,6 +248,7 @@ public final class B2bClient implements AutoCloseable {
      * @throws FiskalizacijaException ako odgovor nije valjan fiskalizacijski odgovor na taj zahtjev
      */
     public Rezultat obradiOdgovor(PripremljeniZahtjev zahtjev, int httpStatus, String soapOdgovor) {
+        zahtjev.provjeriOkruzenje(postavke.okruzenje());
         Instant primljeno = postavke.sat().instant();
         var odgovorEl = odgovorElement(zahtjev.odgovorElement(), httpStatus, soapOdgovor);
         Odgovor o;
@@ -266,26 +265,19 @@ public final class B2bClient implements AutoCloseable {
                 zahtjev.soap(), soapOdgovor, primljeno);
     }
 
-    private static Element odgovorElement(String odgovorElement, int httpStatus, String soapOdgovor) {
-        Document dokument;
-        try {
-            dokument = Xml.parsiraj(soapOdgovor);
-        } catch (Exception e) {
-            throw new FiskalizacijaException("Odgovor nije XML (HTTP " + httpStatus + ")", httpStatus, soapOdgovor, e);
-        }
-        var el = dokument.getElementsByTagNameNS("*", odgovorElement);
-        if (el.getLength() == 0) {
-            var fault = dokument.getElementsByTagNameNS(SoapPoziv.NS_SOAP, "Fault");
-            if (fault.getLength() > 0) {
-                String opis = Xml.tekst((Element) fault.item(0), "faultstring");
-                throw new FiskalizacijaException("SOAP Fault: " + opis + " (HTTP " + httpStatus + ")", httpStatus, soapOdgovor, null);
-            }
-        }
-        if (el.getLength() != 1) {
-            throw new FiskalizacijaException("Odgovor mora sadržavati točno jedan " + odgovorElement + ", a sadrži "
-                    + el.getLength() + " (HTTP " + httpStatus + ")", httpStatus, soapOdgovor, null);
-        }
-        return (Element) el.item(0);
+    private static Element odgovorElement(String ime, int status, String tijelo) {
+        return SoapPoziv.odgovor(status, tijelo, ime, prostoriImena(ime));
+    }
+
+    private static List<String> prostoriImena(String ime) {
+        return switch (ime) {
+            case "EvidentirajERacunOdgovor" -> List.of(Zahtjevi.NS_EFIS);
+            case "EvidentirajNaplatuOdgovor", "EvidentirajOdbijanjeOdgovor",
+                    "EvidentirajIsporukuZaKojuNijeIzdanERacunOdgovor", "OvlastenjaFiskalizacijeOdgovor" ->
+                    // Službeni primjeri eIzvještavanja koriste i stariji zapis prostora imena.
+                    List.of(Zahtjevi.NS_EIZV, "http://www.porezna-uprava.gov.hr/fin/2024/types/eizjestavanje");
+            default -> List.of();
+        };
     }
 
     /**
@@ -305,20 +297,9 @@ public final class B2bClient implements AutoCloseable {
         } catch (Exception e) {
             throw new IllegalArgumentException("Odgovor nije XML: " + e.getMessage(), e);
         }
-        var tijela = dokument.getElementsByTagNameNS(SoapPoziv.NS_SOAP, "Body");
-        if (tijela.getLength() != 1) {
-            return PotpisOdgovora.NEISPRAVAN;
-        }
-        Element odgovorEl = null;
-        for (var n = tijela.item(0).getFirstChild(); n != null; n = n.getNextSibling()) {
-            if (n instanceof Element e) {
-                if (odgovorEl != null) {
-                    return PotpisOdgovora.NEISPRAVAN;
-                }
-                odgovorEl = e;
-            }
-        }
-        if (odgovorEl == null) {
+        var odgovorEl = SoapPoziv.poruka(dokument);
+        if (odgovorEl == null || odgovorEl.getNamespaceURI() == null
+                || !prostoriImena(odgovorEl.getLocalName()).contains(odgovorEl.getNamespaceURI())) {
             return PotpisOdgovora.NEISPRAVAN;
         }
         return postavke.provjeriPotpis(odgovorEl, primljen);
@@ -346,7 +327,7 @@ public final class B2bClient implements AutoCloseable {
 
     private static Element jedini(Element roditelj, String ime) {
         var elementi = Xml.djeca(roditelj, ime);
-        if (elementi.size() != 1) {
+        if (elementi.size() != 1 || !roditelj.getNamespaceURI().equals(elementi.getFirst().getNamespaceURI())) {
             throw new IllegalArgumentException("Odgovor mora sadržavati točno jedan " + ime);
         }
         return elementi.getFirst();

@@ -42,6 +42,22 @@ class PotpisTest {
     private final Potpisivac potpisivac = Primjeri.potpisivac();
 
     @Test
+    void visePrivatnihKljucevaTraziIzricitOdabir() throws Exception {
+        var ks = KeyStore.getInstance("PKCS12");
+        var lozinka = "test1234".toCharArray();
+        try (var in = Primjeri.class.getResourceAsStream("/test-potpis.p12")) {
+            ks.load(in, lozinka);
+        }
+        var zastita = new KeyStore.PasswordProtection(lozinka);
+        ks.setEntry("drugi", ks.getEntry(ks.aliases().nextElement(), zastita), zastita);
+        var out = new java.io.ByteArrayOutputStream();
+        ks.store(out, lozinka);
+        var in = new java.io.ByteArrayInputStream(out.toByteArray());
+        var e = assertThrows(IllegalArgumentException.class, () -> Potpisivac.izP12(in, lozinka));
+        assertTrue(e.getMessage().contains("više privatnih"));
+    }
+
+    @Test
     void potpisPrezivljavaSerijalizacijuIProvjeruOdStraneDrugeStrane() throws Exception {
         var doc = potpisanIPrenesen();
 

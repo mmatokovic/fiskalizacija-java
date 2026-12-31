@@ -110,6 +110,60 @@ class B2cClientTest {
     }
 
     @Test
+    void racunZahtijevaJedanIspravanJir() {
+        var xml = odgovor;
+        try (var c = client()) {
+            for (var jir : List.of("", "x", JIR + "</tns:Jir><tns:Jir>" + JIR)) {
+                odgovor = xml.replace(JIR, jir);
+                assertThatThrownBy(() -> c.racun(osnovniRacun().build())).isInstanceOf(FiskalizacijaException.class);
+            }
+            odgovor = xml.replace("tns:Jir", "Jir");
+            assertThatThrownBy(() -> c.racun(osnovniRacun().build())).isInstanceOf(FiskalizacijaException.class);
+            odgovor = xml.replace("</soap:Body>", "<soap:Fault/></soap:Body>");
+            assertThatThrownBy(() -> c.racun(osnovniRacun().build())).isInstanceOf(FiskalizacijaException.class);
+        }
+    }
+
+    @Test
+    void provjeraTraziPotpisIV100() {
+        odgovor = Primjeri.tekst("/primjeri/b2c/RacunOdgovorGreska.xml")
+                .replace("RacunOdgovor", "ProvjeraOdgovor").replace("s001", "v100");
+        try (var c = client()) {
+            var r = c.provjera(osnovniRacun().build());
+            assertThat(r.provjeraIspravna()).isTrue();
+            assertThat(r.prihvacen()).isFalse();
+            potpisati = false;
+            assertThat(c.provjera(osnovniRacun().build()).provjeraIspravna()).isFalse();
+        }
+    }
+
+    @Test
+    void produkcijaZahtijevaHttpsINeDopustaProvjeru() {
+        var builder = B2cClient.builder(Okruzenje.PRODUKCIJA, potpisivac);
+        assertThatThrownBy(() -> builder.adresa(adresa())).isInstanceOf(IllegalArgumentException.class);
+        try (var c = builder.build()) {
+            assertThatThrownBy(() -> c.provjera(osnovniRacun().build())).isInstanceOf(IllegalStateException.class);
+        }
+    }
+
+    @Test
+    void paralelniPoziviIWebKlijentNakonZatvaranja() throws Exception {
+        var c = client();
+        try (c; var pool = java.util.concurrent.Executors.newFixedThreadPool(4)) {
+            var pozivi = java.util.stream.IntStream.range(0, 8)
+                    .mapToObj(i -> pool.submit(() -> c.racun(osnovniRacun().build()))).toList();
+            var rezultati = new ArrayList<Rezultat>();
+            for (var poziv : pozivi) {
+                rezultati.add(poziv.get());
+            }
+            assertThat(rezultati).allMatch(Rezultat::prihvacen).extracting(Rezultat::idPoruke).doesNotHaveDuplicates();
+        }
+        c.close();
+        assertThatThrownBy(() -> c.racun(osnovniRacun().build())).isInstanceOf(FiskalizacijaException.class);
+        assertThat(primljeno).hasSize(8);
+    }
+
+    @Test
     void ispisRacunaIPorukaNeSadrziOib() {
         assertThat(osnovniRacun().build().toString()).doesNotContain(Primjeri.OIB);
         assertThat(new Greska("s001", Primjeri.OIB).toString()).doesNotContain(Primjeri.OIB);
@@ -373,7 +427,8 @@ class B2cClientTest {
         var redovno = Redovno.jednokratno(LocalDate.of(2026, 3, 5), null, null, List.of(new Jednokratno(8, "09:00", "13:00")));
         var poslovnice = List.of("POS01", "POS02", "POS03").stream().map(p -> Poslovnica.redovno(p, redovno)).toList();
 
-        for (var poruka : List.of(xml.replaceFirst(potvrda, greska), xml.replaceAll(potvrda, greska), xml.replaceFirst(potvrda, ""))) {
+        for (var poruka : List.of(xml.replaceFirst(potvrda, greska), xml.replaceAll(potvrda, greska), xml.replaceFirst(potvrda, ""),
+                xml.replaceAll(potvrda, "<fis:PorukaOdgovora/>"))) {
             odgovor = poruka;
             var r = client().prijaviRadnoVrijemeZaPoslovnice("12345678901", poslovnice, "10987654321");
 
@@ -381,6 +436,22 @@ class B2cClientTest {
             assertThat(r.poslovnice()).hasSize(3);
             assertThat(r.prihvacenBezProvjerePotpisa()).isFalse();
             assertThat(r.prihvacen()).isFalse();
+        }
+    }
+
+    @Test
+    void poslovniceMorajuOdgovaratiPoslanima() {
+        var xml = Primjeri.tekst("/primjeri/b2c/PrijaviRadnoVrijemeZaPoslovniceOdgovor.xml");
+        var redovno = Redovno.jednokratno(LocalDate.of(2026, 3, 5), null, null, List.of(new Jednokratno(8, "09:00", "13:00")));
+        var poslovnice = List.of("POS03", "POS01", "POS02").stream().map(p -> Poslovnica.redovno(p, redovno)).toList();
+        try (var c = client()) {
+            odgovor = xml;
+            assertThat(c.prijaviRadnoVrijemeZaPoslovnice("12345678901", poslovnice, "10987654321").prihvacen()).isTrue();
+            for (var o : List.of(xml.replaceAll("(?m)^.*POS03.*$", ""), xml.replace("POS03", "POS02"))) {
+                odgovor = o;
+                assertThatThrownBy(() -> c.prijaviRadnoVrijemeZaPoslovnice("12345678901", poslovnice, "10987654321"))
+                        .isInstanceOf(FiskalizacijaException.class).hasMessageContaining("Poslovnice");
+            }
         }
     }
 

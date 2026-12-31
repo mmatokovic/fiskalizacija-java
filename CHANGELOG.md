@@ -8,15 +8,21 @@ between minor versions.
 ## [Unreleased]
 
 ### Added
+- B2C `provjeraIspravna()` checks for a signed, isolated v100 result without implying registration.
 - Validation findings identify the layer; results include the selected HR CIUS version and an explicit
   valid, invalid or incomplete outcome.
 
 ### Changed
+- Require HTTPS for production endpoints and restrict B2C invoice checks to TEST.
+- Reject cross-environment prepared requests, multiple PKCS#12 private keys and successful validation results containing errors.
 - The README now links to separate [English](docs/guide.md) and [Croatian](docs/guide-hr.md) integration guides.
 - The minimum Java version for all modules is now 21 (breaking change).
 - Update PHIVE rules to 5.1.4 and PHIVE to 13.0.3; HR CIUS validation still selects 1.0.4.
 
 ### Fixed
+- Check the currency and decimal syntax of mapped UBL amounts. Reject ambiguous document currencies.
+- Require a single SOAP payload in the operation namespace, including during B2B archive verification.
+- Check B2C confirmation codes, JIR format and returned premises against the request.
 - Reject missing, invalid or duplicate B2B acceptance flags. Require confirmation for every returned B2C premises record.
 - Validate QR identifiers and use the ZKI when the response does not confirm acceptance with a valid signature.
 - Require one VAT total in the document currency and report invalid Croatian CompanyID values even when EndpointID is valid.

@@ -180,7 +180,8 @@ class UblParserTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "<cbc:TaxAmount currencyID=\"USD\">999.99</cbc:TaxAmount>",
+    @ValueSource(strings = {"", "<cbc:TaxAmount currencyID=\"EUR\">2.5E1</cbc:TaxAmount>",
+            "<cbc:TaxAmount currencyID=\"USD\">999.99</cbc:TaxAmount>",
             "<cbc:TaxAmount currencyID=\"EUR\">999.99</cbc:TaxAmount><cbc:TaxAmount currencyID=\"EUR\">25.00</cbc:TaxAmount>"})
     void zahtijevaJedanUkupniPdvUValutiRacuna(String zamjena) {
         var xml = new String(Primjeri.eRacun("eRacun_PDV25.xml"), StandardCharsets.UTF_8)
@@ -190,6 +191,32 @@ class UblParserTest {
         assertThrows(UblException.class, () -> UblParser.racun(xml));
         assertNull(UblParser.racun(xml, greske).ukupanIznos().pdv());
         assertTrue(greske.stream().anyMatch(g -> g.contains("BT-110")));
+    }
+
+    @Test
+    void drugaValutaNeSmijeOdreditiUkupniPdv() {
+        var xml = new String(Primjeri.eRacun("eRacun_PDV25.xml"), StandardCharsets.UTF_8)
+                .replace("</cbc:DocumentCurrencyCode>", "</cbc:DocumentCurrencyCode><cbc:DocumentCurrencyCode>USD</cbc:DocumentCurrencyCode>")
+                .replaceFirst("<cbc:TaxAmount[^>]+>25.00", "<cbc:TaxAmount currencyID=\"USD\">999.99")
+                .getBytes(StandardCharsets.UTF_8);
+        var greske = new ArrayList<String>();
+
+        assertThrows(UblException.class, () -> UblParser.racun(xml));
+        var r = UblParser.racun(xml, greske);
+        assertNull(r.valuta());
+        assertNull(r.ukupanIznos().pdv());
+        assertTrue(greske.stream().anyMatch(g -> g.contains("BT-5 ")));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"<cbc:PayableAmount currencyID=\"USD\">900.00", "<cbc:PayableAmount>125.00",
+            "<cbc:PayableAmount currencyID=\"EUR\">1.25E2"})
+    void neispravanIznosZaPlacanje(String vrijednost) {
+        var xml = new String(Primjeri.eRacun("eRacun_PDV25.xml"), StandardCharsets.UTF_8)
+                .replaceFirst("<cbc:PayableAmount[^>]*>[^<]+", vrijednost).getBytes(StandardCharsets.UTF_8);
+
+        assertTrue(assertThrows(UblException.class, () -> UblParser.racun(xml)).getMessage().contains("BT-115"));
+        assertNull(UblParser.racun(xml, new ArrayList<>()).ukupanIznos().iznosKojiDospijevaZaPlacanje());
     }
 
     @Test

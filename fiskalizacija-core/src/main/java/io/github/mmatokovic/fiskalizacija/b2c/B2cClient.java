@@ -14,8 +14,6 @@ import io.github.mmatokovic.fiskalizacija.internal.potpis.Subjekt;
 import io.github.mmatokovic.fiskalizacija.internal.potpis.XmlDsig;
 import io.github.mmatokovic.fiskalizacija.internal.xml.Xml;
 import io.github.mmatokovic.fiskalizacija.internal.xml.Xsd;
-import org.w3c.dom.Document;
-import org.w3c.dom.Element;
 
 import javax.net.ssl.SSLContext;
 import java.net.ProxySelector;
@@ -61,16 +59,9 @@ public final class B2cClient implements AutoCloseable {
         this.http = b.postavke.httpClient();
     }
 
-    /** Na JDK 21+ zatvara HTTP klijent i čeka poslane zahtjeve; na JDK 17 ne radi ništa. */
     @Override
     public void close() {
-        if (http instanceof AutoCloseable c) {
-            try {
-                c.close();
-            } catch (Exception e) {
-                throw new IllegalStateException(e);
-            }
-        }
+        http.close();
     }
 
     /** Okruženje određuje adresu servisa i povjerljive FINA certifikate; {@code potpisivac} potpisuje zahtjeve. */
@@ -97,6 +88,9 @@ public final class B2cClient implements AutoCloseable {
      * @see #racun(Racun)
      */
     public Rezultat provjera(Racun racun) {
+        if (postavke.okruzenje() != Okruzenje.TEST) {
+            throw new IllegalStateException("Provjera računa dostupna je samo u TEST okruženju");
+        }
         String zastKod = zastKod(racun);
         return posalji(B2cZahtjevi.provjera(racun, zastKod, postavke.sat()), zastKod, "provjera", "ProvjeraOdgovor");
     }
@@ -176,8 +170,17 @@ public final class B2cClient implements AutoCloseable {
      * Prijavljuje radno vrijeme za do 100 poslovnih prostora; ishod svakog je u {@link Rezultat#poslovnice()}.
      */
     public Rezultat prijaviRadnoVrijemeZaPoslovnice(String oib, List<Poslovnica> poslovnice, String oibOper) {
-        return posalji(B2cZahtjevi.prijaviRadnoVrijemeZaPoslovnice(oib, List.copyOf(poslovnice), oibOper, postavke.sat()), null,
+        var poslane = List.copyOf(poslovnice);
+        var rezultat = posalji(B2cZahtjevi.prijaviRadnoVrijemeZaPoslovnice(oib, poslane, oibOper, postavke.sat()), null,
                 "prijaviRadnoVrijemeZaPoslovnice", "PrijaviRadnoVrijemeZaPoslovniceOdgovor");
+        var primljene = rezultat.poslovnice();
+        var oznake = poslane.stream().map(Poslovnica::oznPosPr).sorted().toList();
+        if (rezultat.greske().isEmpty() && (primljene.stream().anyMatch(p -> p.oznPosPr() == null)
+                || !oznake.equals(primljene.stream().map(PoslovnicaOdgovor::oznPosPr).sorted().toList()))) {
+            throw new FiskalizacijaException("Poslovnice u odgovoru ne odgovaraju zahtjevu",
+                    rezultat.httpStatus(), rezultat.soapOdgovor(), null);
+        }
+        return rezultat;
     }
 
     /**
@@ -189,12 +192,7 @@ public final class B2cClient implements AutoCloseable {
     public String echo(String poruka) {
         var odgovor = SoapPoziv.posalji(http, postavke.adresa(), postavke.timeout(), CONTENT_TYPE, SOAP_ACTION + "echo",
                 Xml.serijaliziraj(B2cZahtjevi.echo(Objects.requireNonNull(poruka, "poruka"))));
-        var echo = parsiraj(odgovor.status(), odgovor.tijelo()).getElementsByTagNameNS(B2cZahtjevi.NS_F73, "EchoResponse");
-        if (echo.getLength() != 1) {
-            throw new FiskalizacijaException("Odgovor nema EchoResponse (HTTP " + odgovor.status() + ")",
-                    odgovor.status(), odgovor.tijelo(), null);
-        }
-        return echo.item(0).getTextContent();
+        return SoapPoziv.odgovor(odgovor.status(), odgovor.tijelo(), "EchoResponse", List.of(B2cZahtjevi.NS_F73)).getTextContent();
     }
 
     private String zastKod(Racun racun) {
@@ -215,14 +213,15 @@ public final class B2cClient implements AutoCloseable {
         int status = odgovor.status();
         String tijelo = odgovor.tijelo();
 
-        var el = parsiraj(status, tijelo).getElementsByTagNameNS(B2cZahtjevi.NS_F73, odgovorElement);
-        if (el.getLength() != 1) {
-            throw new FiskalizacijaException("Odgovor mora sadržavati točno jedan " + odgovorElement + ", a sadrži "
-                    + el.getLength() + " (HTTP " + status + ")", status, tijelo, null);
+        var odgovorEl = SoapPoziv.odgovor(status, tijelo, odgovorElement, List.of(B2cZahtjevi.NS_F73));
+        if (!B2cOdgovori.ispravnaStruktura(odgovorEl)) {
+            throw new FiskalizacijaException("Neispravna struktura " + odgovorElement, status, tijelo, null);
         }
-        var odgovorEl = (Element) el.item(0);
         var greske = B2cOdgovori.greske(odgovorEl);
         String jir = Xml.tekst(odgovorEl, "Jir");
+        if ("RacunOdgovor".equals(odgovorElement) && greske.isEmpty() && !QrKod.ispravanJir(jir)) {
+            throw new FiskalizacijaException("Nedostaje jednoznačan ispravan JIR", status, tijelo, null);
+        }
         var zaglavlje = Xml.dijete(odgovorEl, "Zaglavlje");
         String idPoruke = zaglavlje == null ? null : Xml.tekst(zaglavlje, "IdPoruke");
         boolean bezIdaUzGresku = (idPoruke == null || idPoruke.isEmpty()) && jir == null && !greske.isEmpty();
@@ -237,24 +236,29 @@ public final class B2cClient implements AutoCloseable {
             throw new FiskalizacijaException("Neispravno radno vrijeme u odgovoru: " + e.getMessage() + " (HTTP " + status + ")",
                     status, tijelo, e);
         }
+        var poruka = B2cOdgovori.poruka(odgovorEl);
+        var poslovnice = B2cOdgovori.poslovnice(odgovorEl);
+        if (greske.isEmpty()) {
+            int brojPotvrda = (jir == null ? 0 : 1) + (poruka == null ? 0 : 1)
+                    + (radnoVrijeme == null ? 0 : 1) + (poslovnice.isEmpty() ? 0 : 1);
+            boolean potvrda = switch (odgovorElement) {
+                case "RacunOdgovor" -> jir != null;
+                case "DohvatiRadnoVrijemeOdgovor" -> radnoVrijeme != null;
+                case "PrijaviRadnoVrijemeZaPoslovniceOdgovor" -> !poslovnice.isEmpty();
+                case "PromijeniNacPlacOdgovor", "PromijeniPodatkeRacunaOdgovor" ->
+                        poruka != null && "p001".equals(poruka.sifraPoruke());
+                case "NapojnicaOdgovor" -> poruka != null && "p002".equals(poruka.sifraPoruke());
+                case "PrijaviRadnoVrijemeOdgovor", "ObrisiRadnoVrijemeOdgovor" ->
+                        poruka != null && "p003".equals(poruka.sifraPoruke());
+                default -> false;
+            };
+            if (brojPotvrda != 1 || !potvrda) {
+                throw new FiskalizacijaException("Neispravna potvrda za " + odgovorElement, status, tijelo, null);
+            }
+        }
         PotpisOdgovora potpis = postavke.provjeriPotpis(odgovorEl, null);
-        return new Rezultat(zahtjev.idPoruke(), jir, zastKod, B2cOdgovori.poruka(odgovorEl), radnoVrijeme,
-                B2cOdgovori.poslovnice(odgovorEl), greske, potpis, status, soap, tijelo, primljeno);
-    }
-
-    private static Document parsiraj(int status, String tijelo) {
-        Document dokument;
-        try {
-            dokument = Xml.parsiraj(tijelo);
-        } catch (Exception e) {
-            throw new FiskalizacijaException("Odgovor nije XML (HTTP " + status + ")", status, tijelo, e);
-        }
-        var fault = dokument.getElementsByTagNameNS(SoapPoziv.NS_SOAP, "Fault");
-        if (fault.getLength() > 0) {
-            throw new FiskalizacijaException("SOAP Fault: " + Xml.tekst((Element) fault.item(0), "faultstring")
-                    + " (HTTP " + status + ")", status, tijelo, null);
-        }
-        return dokument;
+        return new Rezultat(zahtjev.idPoruke(), jir, zastKod, poruka, radnoVrijeme,
+                poslovnice, greske, potpis, status, soap, tijelo, primljeno);
     }
 
     /** Postavke klijenta; zadane vrijednosti odgovaraju odabranom {@link Okruzenje}. */
