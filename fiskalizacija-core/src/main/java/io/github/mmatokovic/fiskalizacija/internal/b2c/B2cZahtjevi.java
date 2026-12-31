@@ -23,6 +23,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.time.format.ResolverStyle;
 import java.util.List;
 import java.util.UUID;
 
@@ -33,7 +34,7 @@ import java.util.UUID;
 public final class B2cZahtjevi {
 
     public static final String NS_F73 = "http://www.apis-it.hr/fin/2012/types/f73";
-    public static final DateTimeFormatter DATUM = DateTimeFormatter.ofPattern("dd.MM.yyyy");
+    public static final DateTimeFormatter DATUM = DateTimeFormatter.ofPattern("dd.MM.uuuu").withResolverStyle(ResolverStyle.STRICT);
 
     private static final ZoneId ZAGREB = ZoneId.of("Europe/Zagreb");
     private static final DateTimeFormatter DATUM_VRIJEME = DateTimeFormatter.ofPattern("dd.MM.yyyy'T'HH:mm:ss");

@@ -133,6 +133,10 @@ PotpisOdgovora potpis = client.provjeriOdgovor(r.soapOdgovor(), r.primljeno());
 
 ## Ovlaštenja fiskalizacije
 
+Na grani `main` svaki neprazan `ovlasteniOib` mora sadržavati točno 11 znamenki. Jedan neispravan unos
+uzrokuje `FiskalizacijaException` za cijeli odgovor. Provjerava se samo format. Prazan unos iz službenog
+primjera neuspjeha i dalje daje prazan popis. Prazan popis ne dokazuje ovlaštenje.
+
 `OvlastenjaFiskalizacije` (specifikacija 2.0, poglavlje 6) vraća ovlaštene OIB-ove za OIB, ili bez njega. Popis je
 dostupan samo uz ispravan potpis odgovora; `ovlasteniOibiBezProvjerePotpisa()` ga daje bez obzira na potpis.
 
@@ -141,6 +145,10 @@ List<String> ovlasteni = client.ovlastenjaFiskalizacije("12345678903").ovlasteni
 ```
 
 ## Ulazni eRačuni
+
+Na grani `main` strogo čitanje odbija ponovljena jednoznačna polja poput broja računa, datuma izdavanja,
+vrste dokumenta, izdavatelja i primatelja. Tolerantno čitanje bilježi grešku i za spornu vrijednost vraća
+null. Ispravite izvor prije pripreme zahtjeva. Popisi poput stavki računa i dalje su podržani.
 
 Parser zahtijeva točno jedan ukupni PDV (BT-110) u valuti računa. Valjan EndpointID ne može zamijeniti neispravan OIB u polju CompanyID.
 
@@ -231,6 +239,15 @@ try (var client = B2cClient.builder(Okruzenje.TEST, potpisivac).build()) {
 - `prihvacen()` je `true` samo bez grešaka i uz ispravan potpis odgovora, kao kod Fiskalizacije 2.0.
 
 ### Operacije B2C
+
+Na grani `main` obje metode TEST provjere traže da se vraćeni `Racun` podudara s poslanim po OIB-u,
+vremenu izdavanja, svim trima dijelovima broja računa, ukupnom iznosu i ZKI-ju. Pozitivni v100 traži i
+isti ID poruke. Svaki zapis mora sadržavati jednu šifru i poruku u prostoru imena f73. Uz šifre sXXX
+iz sheme servis koristi i vXXX.
+
+Dohvat radnog vremena provjerava vraćeni OIB i oznaku poslovnog prostora te strogo čita kalendarske
+datume. Nepodudaranje, neispravna struktura provjere ili nemoguć datum uzrokuju `FiskalizacijaException`.
+Provjerite HTTP status i sigurno spremljen SOAP odgovor. Te provjere rade i kad je XSD provjera zahtjeva isključena.
 
 | Metoda | Što radi |
 |---|---|

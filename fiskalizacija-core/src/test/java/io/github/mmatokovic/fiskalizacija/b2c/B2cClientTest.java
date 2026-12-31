@@ -124,10 +124,22 @@ class B2cClientTest {
         }
     }
 
+    private String provjeraOdgovor(String sifra) {
+        var racun = osnovniRacun().build();
+        var z = B2cZahtjevi.provjera(racun, Zki.izracunaj(potpisivac, racun), Primjeri.SAT);
+        return Xml.serijaliziraj(z.dokument()).replace(z.idPoruke(), "ID_PORUKE")
+                .replace("ProvjeraZahtjev", "ProvjeraOdgovor")
+                .replace("</tns:Racun>", "</tns:Racun><tns:Greske>" + zapis(sifra) + "</tns:Greske>");
+    }
+
+    private static String zapis(String sifra) {
+        return "<tns:Greska><tns:SifraGreske>" + sifra + "</tns:SifraGreske>"
+                + "<tns:PorukaGreske>Rezultat provjere</tns:PorukaGreske></tns:Greska>";
+    }
+
     @Test
     void provjeraTraziPotpisIV100() {
-        odgovor = Primjeri.tekst("/primjeri/b2c/RacunOdgovorGreska.xml")
-                .replace("RacunOdgovor", "ProvjeraOdgovor").replace("s001", "v100");
+        odgovor = provjeraOdgovor("v100");
         try (var c = client()) {
             var r = c.provjera(osnovniRacun().build());
             assertThat(r.provjeraIspravna()).isTrue();
@@ -139,7 +151,7 @@ class B2cClientTest {
 
     @Test
     void provjeraOdvajaPotvrduOdGresakaIPotpisa() {
-        var xml = Primjeri.tekst("/primjeri/b2c/RacunOdgovorGreska.xml").replace("RacunOdgovor", "ProvjeraOdgovor");
+        var xml = provjeraOdgovor("s001");
         var racun = osnovniRacun().build();
         try (var c = client()) {
             odgovor = xml.replace("s001", "v100");
@@ -157,7 +169,7 @@ class B2cClientTest {
 
             potpisati = true;
             for (var greske : List.of(xml, xml.replace("</tns:Greske>",
-                    "<tns:Greska><tns:SifraGreske>v100</tns:SifraGreske></tns:Greska></tns:Greske>"))) {
+                    zapis("v100") + "</tns:Greske>"))) {
                 odgovor = greske;
                 var neispravan = c.provjeriRacun(racun);
                 assertThat(neispravan.ishod()).isEqualTo(RezultatProvjere.Ishod.GRESKE);
@@ -168,12 +180,46 @@ class B2cClientTest {
 
     @Test
     void nejasnaProvjeraNijePozitivanRezultat() {
-        var xml = Primjeri.tekst("/primjeri/b2c/RacunOdgovorGreska.xml").replace("RacunOdgovor", "ProvjeraOdgovor");
+        var xml = provjeraOdgovor("v100");
         try (var c = client()) {
-            for (var kod : List.of("", "v100</tns:SifraGreske></tns:Greska><tns:Greska><tns:SifraGreske>v100")) {
-                odgovor = xml.replace("s001", kod);
-                assertThatThrownBy(() -> c.provjeriRacun(osnovniRacun().build())).isInstanceOf(FiskalizacijaException.class);
+            for (var neispravan : List.of(
+                    xml.replaceFirst("(?s)<tns:Racun>.*?</tns:Racun>", ""),
+                    xml.replace("<tns:BrOznRac>1<", "<tns:BrOznRac>999<"),
+                    xml.replace("<tns:IznosUkupno>12.50<", "<tns:IznosUkupno>99.50<"),
+                    xml.replace("</tns:Oib>", "</tns:Oib><tns:Oib>12345678903</tns:Oib>"),
+                    xml.replace("ID_PORUKE", ""),
+                    xml.replace("v100", ""), xml.replace("v100", "v10"),
+                    xml.replace("tns:SifraGreske", "SifraGreske"),
+                    xml.replace("tns:Greska", "Greska"),
+                    xml.replace("v100", "v100</tns:SifraGreske><tns:SifraGreske>s001"),
+                    xml.replace(zapis("v100"), zapis("v100").repeat(2)))) {
+                assertThat(neispravan).isNotEqualTo(xml);
+                odgovor = neispravan;
+                assertThatThrownBy(() -> c.provjeriRacun(osnovniRacun().build()))
+                        .isInstanceOfSatisfying(FiskalizacijaException.class, e -> {
+                            assertThat(e.httpStatus()).isEqualTo(200);
+                            assertThat(e.soapOdgovor()).contains("Signature");
+                        });
             }
+        }
+    }
+
+    @Test
+    void dohvatOdbijaDrugiProstorOibINemogucDatum() {
+        var xml = Primjeri.tekst("/primjeri/b2c/DohvatiRadnoVrijemeOdgovor.xml");
+        try (var c = client()) {
+            for (var neispravan : List.of(xml.replace("POS001", "POS999"), xml.replace("12345678901", "10987654321"),
+                    xml.replace("<fis:OznPosPr>POS001</fis:OznPosPr>", ""),
+                    xml.replace("fis:Oib", "Oib"), xml.replace(">08.12.2025<", ">31.02.2026<"))) {
+                assertThat(neispravan).isNotEqualTo(xml);
+                odgovor = neispravan;
+                assertThatThrownBy(() -> c.dohvatiRadnoVrijeme("12345678901", "POS001", VrstaRadnogVremena.SVE, "10987654321"))
+                        .isInstanceOf(FiskalizacijaException.class);
+            }
+            odgovor = xml.replace(">08.12.2025<", ">29.02.2028<");
+            var r = c.dohvatiRadnoVrijeme("12345678901", "POS001", VrstaRadnogVremena.SVE, "10987654321");
+            assertThat(r.prihvacen()).isTrue();
+            assertThat(r.radnoVrijeme().redovno().getFirst().datumOd()).isEqualTo(LocalDate.of(2028, 2, 29));
         }
     }
 

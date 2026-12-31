@@ -184,13 +184,17 @@ public final class B2bClient implements AutoCloseable {
         Instant primljeno = postavke.sat().instant();
         var odgovorEl = odgovorElement(zahtjev.odgovorElement(), odgovor.status(), odgovor.tijelo());
         var elementi = Xml.djeca(odgovorEl, "ovlasteniOib");
-        if (elementi.stream().anyMatch(e -> !odgovorEl.getNamespaceURI().equals(e.getNamespaceURI()))) {
+        if (elementi.stream().anyMatch(e -> !odgovorEl.getNamespaceURI().equals(e.getNamespaceURI())
+                || e.getElementsByTagNameNS("*", "*").getLength() != 0)) {
             throw new FiskalizacijaException("Neispravan ovlasteniOib", odgovor.status(), odgovor.tijelo(), null);
         }
         var oibi = elementi.stream()
                 .map(e -> e.getTextContent().strip())
                 .filter(t -> !t.isEmpty())
                 .toList();
+        if (oibi.stream().anyMatch(oibIzOdgovora -> !oibIzOdgovora.matches("[0-9]{11}"))) {
+            throw new FiskalizacijaException("Neispravan ovlasteniOib", odgovor.status(), odgovor.tijelo(), null);
+        }
         return new OvlastenjaFiskalizacije(zahtjev.idZahtjeva(), oibi, postavke.provjeriPotpis(odgovorEl, null),
                 odgovor.status(), zahtjev.soap(), odgovor.tijelo(), primljeno);
     }

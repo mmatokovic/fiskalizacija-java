@@ -23,6 +23,10 @@ between minor versions.
 - Update PHIVE rules to 5.1.4 and PHIVE to 13.0.3; HR CIUS validation still selects 1.0.4.
 
 ### Fixed
+- Check the returned premises and taxpayer against working-hours requests and reject impossible dates.
+- Match B2C invoice checks to the submitted invoice and reject ambiguous codes or namespaces.
+- Reject ambiguous UBL identifiers, dates, types and parties. Tolerant parsing reports the affected fields.
+- Reject malformed non-empty OIBs in B2B authorisation lists.
 - Check the currency and decimal syntax of mapped UBL amounts. Reject ambiguous document currencies.
 - Require a single SOAP payload in the operation namespace, including during B2B archive verification.
 - Check B2C confirmation codes, JIR format and returned premises against the request.

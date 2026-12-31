@@ -126,6 +126,10 @@ PotpisOdgovora potpis = client.provjeriOdgovor(r.soapOdgovor(), r.primljeno());
 
 ## Fiscalization authorisations
 
+On `main`, every non-empty `ovlasteniOib` must contain exactly 11 digits. One malformed entry rejects
+the entire response with `FiskalizacijaException`. This checks format only. An empty entry in the official
+failure example still yields an empty list. Never infer permission from an empty result.
+
 `OvlastenjaFiskalizacije` (specification 2.0, chapter 6) returns the authorised OIBs for an OIB, or without one. The
 list is available only with a valid response signature; `ovlasteniOibiBezProvjerePotpisa()` gives it regardless.
 
@@ -134,6 +138,10 @@ List<String> ovlasteni = client.ovlastenjaFiskalizacije("12345678903").ovlasteni
 ```
 
 ## Received eRačun
+
+On `main`, strict reading rejects repeated single-value fields such as the invoice number, issue date,
+document type, supplier and customer. Tolerant reading records the ambiguity and leaves the affected value
+null. Correct the source before preparing a request. Legitimate lists such as invoice lines remain supported.
 
 The parser requires exactly one VAT total (BT-110) in the invoice currency. A valid endpoint ID cannot override an invalid Croatian OIB in CompanyID.
 
@@ -225,6 +233,15 @@ try (var client = B2cClient.builder(Okruzenje.TEST, potpisivac).build()) {
 - `prihvacen()` is `true` only without errors and with a valid response signature, as in Fiskalizacija 2.0.
 
 ### B2C operations
+
+On `main`, both TEST check methods require the returned `Racun` to match the submitted OIB, issue time,
+all three parts of the invoice number, total and ZKI. A positive v100 also requires a matching message ID.
+Each result must have one code and message in the f73 namespace. The service uses vXXX in addition to
+the sXXX codes defined in the schema.
+
+Working-hours lookup checks the returned OIB and premises code and parses calendar dates strictly.
+A mismatch, malformed check or impossible date raises `FiskalizacijaException`. Inspect the HTTP status
+and securely retained SOAP response. These checks also run with request XSD validation disabled.
 
 | Method | What it does |
 |---|---|

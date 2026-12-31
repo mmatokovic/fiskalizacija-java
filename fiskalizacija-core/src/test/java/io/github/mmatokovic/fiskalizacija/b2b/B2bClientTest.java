@@ -177,6 +177,23 @@ class B2bClientTest {
         assertEquals(List.of(), Xsd.greske(zahtjev));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"ABC", "1234567890", "123456789012", "1234567890X"})
+    void neispravanOvlasteniOibOdbijaCijeliOdgovor(String vrijednost) {
+        status = 200;
+        potpisati = "OvlastenjaFiskalizacijeOdgovor";
+        odgovor = soap("<eizv:OvlastenjaFiskalizacijeOdgovor xmlns:eizv=\"" + Zahtjevi.NS_EIZV + "\" eizv:id=\"RES-001\">"
+                + "<eizv:datumVrijemeSlanja>2026-02-06T10:15:31.0000</eizv:datumVrijemeSlanja>"
+                + "<eizv:ovlasteniOib>11111111119</eizv:ovlasteniOib><eizv:ovlasteniOib>" + vrijednost
+                + "</eizv:ovlasteniOib></eizv:OvlastenjaFiskalizacijeOdgovor>");
+        try (var c = client()) {
+            var e = assertThrows(FiskalizacijaException.class, c::ovlastenjaFiskalizacije);
+            assertEquals(200, e.httpStatus());
+            assertEquals(poslano.getFirst(), e.soapOdgovor());
+            assertFalse(e.getMessage().contains(vrijednost));
+        }
+    }
+
     @Test
     void ovlastenjaFiskalizacijeBezOib() throws Exception {
         status = 200;

@@ -171,9 +171,8 @@ public final class UblParser {
     }
 
     private static Izdavatelj izdavatelj(Citac c, Element root) {
-        var dobavljac = c.cvor(root, "cac:AccountingSupplierParty");
+        var dobavljac = c.cvor(root, "cac:AccountingSupplierParty", "BG-4 prodavatelj");
         if (dobavljac == null) {
-            c.greske.add("Nedostaje BG-4 prodavatelj (cac:AccountingSupplierParty)");
             return null;
         }
         return new Izdavatelj(
@@ -183,9 +182,8 @@ public final class UblParser {
     }
 
     private static Primatelj primatelj(Citac c, Element root) {
-        var kupac = c.cvor(root, "cac:AccountingCustomerParty");
+        var kupac = c.cvor(root, "cac:AccountingCustomerParty", "BG-7 kupac");
         if (kupac == null) {
-            c.greske.add("Nedostaje BG-7 kupac (cac:AccountingCustomerParty)");
             return null;
         }
         return new Primatelj(
@@ -358,21 +356,22 @@ public final class UblParser {
                     return null;
                 }
             });
-            var valute = cvorovi(root, "cbc:DocumentCurrencyCode");
-            if (valute.size() != 1) {
-                greske.add("Očekuje se točno jedna BT-5 valuta računa");
-                valuta = null;
-            } else {
-                valuta = obvezanTekst(root, "cbc:DocumentCurrencyCode", "BT-5 valuta");
-            }
+            valuta = obvezanTekst(root, "cbc:DocumentCurrencyCode", "BT-5 valuta računa");
         }
 
-        Node cvor(Node ctx, String putanja) {
-            try {
-                return (Node) xp.evaluate(putanja, ctx, XPathConstants.NODE);
-            } catch (XPathExpressionException e) {
-                throw new IllegalStateException(putanja, e);
+        Node cvor(Node ctx, String putanja, String opis) {
+            var elementi = cvorovi(ctx, putanja);
+            if (elementi.size() > 1) {
+                greske.add("Višestruka vrijednost za " + (opis == null ? putanja : opis));
+                return null;
             }
+            if (elementi.isEmpty()) {
+                if (opis != null) {
+                    greske.add("Nedostaje " + opis + " (" + putanja + ")");
+                }
+                return null;
+            }
+            return elementi.getFirst();
         }
 
         List<Node> cvorovi(Node ctx, String putanja) {
@@ -389,7 +388,10 @@ public final class UblParser {
         }
 
         String tekst(Node ctx, String putanja) {
-            var n = cvor(ctx, putanja);
+            return sadrzaj(cvor(ctx, putanja, null));
+        }
+
+        private static String sadrzaj(Node n) {
             if (n == null) {
                 return null;
             }
@@ -398,8 +400,9 @@ public final class UblParser {
         }
 
         String obvezanTekst(Node ctx, String putanja, String opis) {
-            String t = tekst(ctx, putanja);
-            if (t == null) {
+            var n = cvor(ctx, putanja, opis);
+            String t = sadrzaj(n);
+            if (n != null && t == null) {
                 greske.add("Nedostaje " + opis + " (" + putanja + ")");
             }
             return t;
@@ -456,9 +459,14 @@ public final class UblParser {
          * {@code EndpointID} sheme 9934, gdje ga HR CIUS također zahtijeva.
          */
         String oib(Node grupa, String btCompanyId, String btEndpointId) {
-            String companyId = tekst(grupa, "cac:Party/cac:PartyTaxScheme/cbc:CompanyID");
-            if (companyId != null && companyId.startsWith("HR")) {
-                String oib = companyId.substring(2);
+            var tvrtke = cvorovi(grupa, "cac:Party/cac:PartyTaxScheme/cbc:CompanyID[starts-with(normalize-space(.), 'HR')]");
+            var adrese = cvorovi(grupa, "cac:Party/cbc:EndpointID");
+            if (tvrtke.size() > 1 || adrese.size() > 1) {
+                greske.add("Višestruka vrijednost za " + btCompanyId + " ili " + btEndpointId);
+                return null;
+            }
+            if (!tvrtke.isEmpty()) {
+                String oib = tvrtke.getFirst().getTextContent().trim().substring(2);
                 if (!Oib.ispravan(oib)) {
                     greske.add("Neispravan OIB u " + btCompanyId);
                     return null;

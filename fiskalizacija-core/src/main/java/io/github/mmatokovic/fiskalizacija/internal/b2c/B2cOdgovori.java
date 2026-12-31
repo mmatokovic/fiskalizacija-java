@@ -13,6 +13,7 @@ import io.github.mmatokovic.fiskalizacija.b2c.Redovno;
 import io.github.mmatokovic.fiskalizacija.internal.xml.Xml;
 import org.w3c.dom.Element;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -24,17 +25,85 @@ public final class B2cOdgovori {
     private B2cOdgovori() {
     }
 
-    public static boolean ispravnaStruktura(Element odgovor) {
+    public static boolean ispravnaStruktura(Element zahtjev, Element odgovor) {
         if (!jednoznacno(odgovor, "Zaglavlje", "Jir", "Greske", "PorukaOdgovora", "PoslovniProstoriOdgovor", "PoslovniProstor")
                 || !jednoznacno(Xml.dijete(odgovor, "Zaglavlje"), "IdPoruke")
                 || !jednoznacno(Xml.dijete(odgovor, "PorukaOdgovora"), "SifraPoruke")
                 || !jednoznacno(Xml.dijete(odgovor, "PoslovniProstor"), "RadnoVrijeme")) {
             return false;
         }
+        switch (odgovor.getLocalName()) {
+            case "DohvatiRadnoVrijemeOdgovor" -> {
+                var prostor = Xml.dijete(odgovor, "PoslovniProstor");
+                return istiPodaci(zahtjev, prostor, "Oib", "OznPosPr");
+            }
+            case "ProvjeraOdgovor" -> {
+                return ispravnaProvjera(zahtjev, odgovor);
+            }
+        }
         var grupa = Xml.dijete(odgovor, "PoslovniProstoriOdgovor");
         return grupa == null || Xml.djeca(grupa, "PoslovnicaOdgovor").stream().allMatch(p ->
                 B2cZahtjevi.NS_F73.equals(p.getNamespaceURI()) && jednoznacno(p, "OznPosPr", "PorukaOdgovora", "Greske")
                         && jednoznacno(Xml.dijete(p, "PorukaOdgovora"), "SifraPoruke"));
+    }
+
+    private static boolean ispravnaProvjera(Element zahtjev, Element odgovor) {
+        var poslan = Xml.dijete(zahtjev, "Racun");
+        var vracen = Xml.dijete(odgovor, "Racun");
+        if (!jednoznacno(odgovor, "Racun") || !istiPodaci(poslan, vracen, "Oib", "DatVrijeme", "ZastKod")
+                || !jednoznacno(vracen, "BrRac", "IznosUkupno")
+                || !istiPodaci(Xml.dijete(poslan, "BrRac"), Xml.dijete(vracen, "BrRac"), "BrOznRac", "OznPosPr", "OznNapUr")) {
+            return false;
+        }
+        String iznos = Xml.tekst(vracen, "IznosUkupno");
+        if (iznos == null || !iznos.matches("[+-]?[0-9]{1,15}[.][0-9]{2}")
+                || new BigDecimal(iznos).compareTo(new BigDecimal(Xml.tekst(poslan, "IznosUkupno"))) != 0) {
+            return false;
+        }
+
+        return ispravneSifre(odgovor);
+    }
+
+    // f73 propisuje sXXX, ali provjera vraća i vXXX.
+    private static boolean ispravneSifre(Element odgovor) {
+        var greske = Xml.dijete(odgovor, "Greske");
+        if (greske == null) {
+            return false;
+        }
+        for (var n = greske.getFirstChild(); n != null; n = n.getNextSibling()) {
+            if (n instanceof Element e && !"Greska".equals(e.getLocalName())) {
+                return false;
+            }
+        }
+        int brojPotvrda = 0;
+        var zapisi = Xml.djeca(greske, "Greska");
+        for (var g : zapisi) {
+            if (!B2cZahtjevi.NS_F73.equals(g.getNamespaceURI()) || !jednoznacno(g, "SifraGreske", "PorukaGreske")
+                    || g.getElementsByTagNameNS("*", "*").getLength() != 2) {
+                return false;
+            }
+            String sifra = Xml.tekst(g, "SifraGreske");
+            if (sifra == null || !sifra.matches("[sv][0-9]{3}") || Xml.dijete(g, "PorukaGreske") == null) {
+                return false;
+            }
+            if ("v100".equals(sifra)) {
+                brojPotvrda++;
+            }
+        }
+        return !zapisi.isEmpty() && brojPotvrda <= 1;
+    }
+
+    private static boolean istiPodaci(Element poslan, Element vracen, String... imena) {
+        if (poslan == null || vracen == null || !jednoznacno(vracen, imena)) {
+            return false;
+        }
+        for (String ime : imena) {
+            var vrijednost = Xml.tekst(poslan, ime);
+            if (vrijednost == null || !vrijednost.equals(Xml.tekst(vracen, ime))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static boolean jednoznacno(Element roditelj, String... imena) {

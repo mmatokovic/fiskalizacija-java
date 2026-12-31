@@ -15,6 +15,7 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -191,6 +192,50 @@ class UblParserTest {
         assertThrows(UblException.class, () -> UblParser.racun(xml));
         assertNull(UblParser.racun(xml, greske).ukupanIznos().pdv());
         assertTrue(greske.stream().anyMatch(g -> g.contains("BT-110")));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ID", "IssueDate", "InvoiceTypeCode", "ProfileID", "CompanyID", "EndpointID"})
+    void dupliciranoPoljeNemaJednoznacnuVrijednost(String ime) {
+        var original = new String(Primjeri.eRacun("eRacun_PDV25.xml"), StandardCharsets.UTF_8);
+        var xml = original.replaceFirst("(<cbc:" + ime + "(?: [^>]*)?>[^<]+</cbc:" + ime + ">)", "$1$1");
+        assertNotEquals(original, xml);
+        var ulaz = xml.getBytes(StandardCharsets.UTF_8);
+        assertThrows(UblException.class, () -> UblParser.racun(ulaz));
+        var greske = new ArrayList<String>();
+        var r = UblParser.racun(ulaz, greske);
+        assertFalse(greske.isEmpty());
+        assertNull(switch (ime) {
+            case "ID" -> r.brojDokumenta();
+            case "IssueDate" -> r.datumIzdavanja();
+            case "InvoiceTypeCode" -> r.vrstaDokumenta();
+            case "ProfileID" -> r.vrstaPoslovnogProcesa();
+            default -> r.izdavatelj().oibPorezniBroj();
+        });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"AccountingSupplierParty", "AccountingCustomerParty"})
+    void neBiraPrvogOdViseSudionika(String grupa) {
+        var original = new String(Primjeri.eRacun("eRacun_PDV25.xml"), StandardCharsets.UTF_8);
+        var xml = original.replaceFirst("(?s)(<cac:" + grupa + ">.*?</cac:" + grupa + ">)", "$1$1")
+                .getBytes(StandardCharsets.UTF_8);
+        assertThrows(UblException.class, () -> UblParser.racun(xml));
+        var r = UblParser.racun(xml, new ArrayList<>());
+        if (grupa.equals("AccountingSupplierParty")) {
+            assertNull(r.izdavatelj());
+        } else {
+            assertNull(r.primatelj());
+        }
+    }
+
+    @Test
+    void drugiBrojRacunaNeSmijeZamijenitiIzvorni() {
+        var xml = new String(Primjeri.eRacun("eRacun_PDV25.xml"), StandardCharsets.UTF_8)
+                .replaceFirst("<cbc:ID>", "<cbc:ID>OTHER</cbc:ID><cbc:ID>").getBytes(StandardCharsets.UTF_8);
+        var e = assertThrows(UblException.class, () -> UblParser.racun(xml));
+        assertTrue(e.greske().stream().anyMatch(g -> g.contains("BT-1 ")));
+        assertNull(UblParser.racun(xml, new ArrayList<>()).brojDokumenta());
     }
 
     @Test

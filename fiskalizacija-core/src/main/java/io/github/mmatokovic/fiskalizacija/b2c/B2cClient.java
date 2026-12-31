@@ -219,22 +219,18 @@ public final class B2cClient implements AutoCloseable {
         String tijelo = odgovor.tijelo();
 
         var odgovorEl = SoapPoziv.odgovor(status, tijelo, odgovorElement, List.of(B2cZahtjevi.NS_F73));
-        if (!B2cOdgovori.ispravnaStruktura(odgovorEl)) {
+        if (!B2cOdgovori.ispravnaStruktura(zahtjev.element(), odgovorEl)) {
             throw new FiskalizacijaException("Neispravna struktura " + odgovorElement, status, tijelo, null);
         }
         var greske = B2cOdgovori.greske(odgovorEl);
-        if ("ProvjeraOdgovor".equals(odgovorElement)
-                && (greske.stream().anyMatch(g -> g.sifra() == null || g.sifra().isBlank())
-                || greske.stream().filter(g -> "v100".equals(g.sifra())).count() > 1)) {
-            throw new FiskalizacijaException("Neispravne šifre provjere računa", status, tijelo, null);
-        }
         String jir = Xml.tekst(odgovorEl, "Jir");
         if ("RacunOdgovor".equals(odgovorElement) && greske.isEmpty() && !QrKod.ispravanJir(jir)) {
             throw new FiskalizacijaException("Nedostaje jednoznačan ispravan JIR", status, tijelo, null);
         }
         var zaglavlje = Xml.dijete(odgovorEl, "Zaglavlje");
         String idPoruke = zaglavlje == null ? null : Xml.tekst(zaglavlje, "IdPoruke");
-        boolean bezIdaUzGresku = (idPoruke == null || idPoruke.isEmpty()) && jir == null && !greske.isEmpty();
+        boolean bezIdaUzGresku = (idPoruke == null || idPoruke.isEmpty()) && jir == null && !greske.isEmpty()
+                && greske.stream().noneMatch(g -> "v100".equals(g.sifra()));
         if (!bezIdaUzGresku && !zahtjev.idPoruke().equals(idPoruke)) {
             throw new FiskalizacijaException("Odgovor je za poruku " + idPoruke + ", a poslana je " + zahtjev.idPoruke()
                     + " (HTTP " + status + ")", status, tijelo, null);
