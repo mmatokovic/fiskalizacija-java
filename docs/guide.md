@@ -105,7 +105,7 @@ Racun racun = UblParser.racun(xml, greske);
 ## Validation results
 
 On `main` (planned for 0.3.0), `ERacunValidator.validiraj(xml)` returns the selected HR CIUS version,
-overall outcome and findings. Each `Nalaz` identifies its layer (`XML`, `OMOTNICA`, `XSD`, `EN_16931`,
+overall outcome and findings. The XSD layer validates both UBL 2.1 and the Croatian HRFISK20Data extension. Each `Nalaz` identifies its layer (`XML`, `OMOTNICA`, `XSD`, `EN_16931`,
 `HR_CIUS` or `NEPOZNAT`), severity, rule, message and location.
 
 ```java

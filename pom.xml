@@ -59,6 +59,7 @@
         <assertj.version>3.27.7</assertj.version>
         <mockwebserver.version>5.5.1</mockwebserver.version>
         <phive-rules.version>5.1.4</phive-rules.version>
+        <ph-ubl.version>10.3.0</ph-ubl.version>
         <spring-boot.version>4.2.1</spring-boot.version>
     </properties>
 
@@ -68,6 +69,11 @@
                 <groupId>com.helger.phive.rules</groupId>
                 <artifactId>phive-rules-eracun</artifactId>
                 <version>${phive-rules.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.helger.ubl</groupId>
+                <artifactId>ph-ubl-hr</artifactId>
+                <version>${ph-ubl.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.springframework.boot</groupId>

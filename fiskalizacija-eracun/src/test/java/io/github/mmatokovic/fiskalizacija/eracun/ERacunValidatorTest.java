@@ -55,6 +55,41 @@ class ERacunValidatorTest {
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void nepoznatElementHrvatskeEkstenzijeJeNeispravan(boolean omotnica) {
+        String xml = primjer("eRacun_PDV_NEOP_PP_trosak.xml")
+                .replace("</hrextac:HRFISK20Data>", "<hrextac:NepoznatElement>1</hrextac:NepoznatElement></hrextac:HRFISK20Data>");
+        if (omotnica) {
+            xml = "<StandardBusinessDocument xmlns=\"http://www.unece.org/cefact/namespaces/StandardBusinessDocumentHeader\">"
+                    + "<StandardBusinessDocumentHeader/>" + xml.replaceFirst("<\\?xml[^>]*\\?>", "")
+                    + "</StandardBusinessDocument>";
+        }
+        assertNeispravnaHrEkstenzija(xml);
+    }
+
+    @Test
+    void hrvatskaEkstenzijaOdobrenjaSeProvjeravaPremaXsd() {
+        String xml = primjer("Odobrenje.xml").replace("<ext:UBLExtensions>", """
+                <ext:UBLExtensions>
+                  <ext:UBLExtension>
+                    <ext:ExtensionContent>
+                      <hr:HRFISK20Data xmlns:hr="urn:mfin.gov.hr:schema:xsd:HRExtensionAggregateComponents-1">
+                        <hr:NepoznatElement>1</hr:NepoznatElement>
+                      </hr:HRFISK20Data>
+                    </ext:ExtensionContent>
+                  </ext:UBLExtension>
+                """);
+        assertNeispravnaHrEkstenzija(xml);
+    }
+
+    private static void assertNeispravnaHrEkstenzija(String xml) {
+        var r = ERacunValidator.validiraj(xml.getBytes(StandardCharsets.UTF_8));
+        assertEquals(RezultatValidacije.Ishod.NEISPRAVAN, r.ishod());
+        assertTrue(r.greske().stream().anyMatch(n -> n.sloj() == Nalaz.Sloj.XSD
+                && n.poruka().contains("NepoznatElement")), r.greske().toString());
+    }
+
     @Test
     void primjerBezKpdKlasifikacijeKrsiHrBr25() {
         var r = ERacunValidator.validiraj(primjer(BEZ_KPD).getBytes(StandardCharsets.UTF_8));

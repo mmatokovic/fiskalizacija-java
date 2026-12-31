@@ -112,7 +112,7 @@ Racun racun = UblParser.racun(xml, greske);
 ## Rezultati validacije
 
 Na grani `main` (planirano za 0.3.0), `ERacunValidator.validiraj(xml)` vraća odabranu verziju HR CIUS
-pravila, ukupni ishod i nalaze. Svaki `Nalaz` navodi sloj (`XML`, `OMOTNICA`, `XSD`, `EN_16931`,
+pravila, ukupni ishod i nalaze. XSD sloj provjerava UBL 2.1 i hrvatsku ekstenziju HRFISK20Data. Svaki `Nalaz` navodi sloj (`XML`, `OMOTNICA`, `XSD`, `EN_16931`,
 `HR_CIUS` ili `NEPOZNAT`), razinu, pravilo, poruku i lokaciju.
 
 ```java
