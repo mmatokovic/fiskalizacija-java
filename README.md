@@ -39,7 +39,7 @@ Choose the module you need. Both the validator and the Spring Boot starter bring
 | Module | Use it for | API |
 |---|---|---|
 | `fiskalizacija-core` | UBL parsing, signing and SOAP clients | [Javadoc (JAR)](https://repo.maven.apache.org/maven2/io/github/mmatokovic/fiskalizacija/fiskalizacija-core/0.2.0/fiskalizacija-core-0.2.0-javadoc.jar) |
-| `fiskalizacija-eracun` | UBL XSD, EN 16931, HR CIUS and invoice totals | [Javadoc (JAR)](https://repo.maven.apache.org/maven2/io/github/mmatokovic/fiskalizacija/fiskalizacija-eracun/0.2.0/fiskalizacija-eracun-0.2.0-javadoc.jar) |
+| `fiskalizacija-eracun` | UBL and HR EXT XSD, EN 16931, HR CIUS and invoice totals | [Javadoc (JAR)](https://repo.maven.apache.org/maven2/io/github/mmatokovic/fiskalizacija/fiskalizacija-eracun/0.2.0/fiskalizacija-eracun-0.2.0-javadoc.jar) |
 | `fiskalizacija-spring-boot-starter` | Spring Boot 4 auto-configuration | [Javadoc (JAR)](https://repo.maven.apache.org/maven2/io/github/mmatokovic/fiskalizacija/fiskalizacija-spring-boot-starter/0.2.0/fiskalizacija-spring-boot-starter-0.2.0-javadoc.jar) |
 
 ```xml
@@ -72,7 +72,7 @@ class ReadInvoice {
 
 ### Validate an eRačun
 
-For business rule validation, add the validator module.
+For structural and business rule validation, add the validator module. On `main`, the XSD layer includes the Croatian HRFISK20Data extension from the official UBL 2.1 eRačun schema.
 
 ```xml
 <dependency>

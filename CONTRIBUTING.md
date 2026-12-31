@@ -34,6 +34,8 @@ The library follows the official sources, which are the documentation for its de
 - Domain names (classes, fields, methods) stay in Croatian and follow the official XSD and specification terms.
 - Every behaviour change comes with a test, preferably against an official Porezna uprava example in
   `src/test/resources/primjeri`.
+- Keep `ph-ubl-hr` aligned with PHIVE's UBL 2.1 dependency. Verify its HR extension XSD against the
+  [official UBL 2.1 eRačun archive](https://porezna.gov.hr/fiskalizacija/api/dokumenti/198) when either changes.
 - Keep the [English](docs/guide.md) and [Croatian](docs/guide-hr.md) integration guides in sync.
 - Record user-visible changes in [CHANGELOG.md](CHANGELOG.md) under `Unreleased`.
 - The build must pass without compiler or javadoc warnings.

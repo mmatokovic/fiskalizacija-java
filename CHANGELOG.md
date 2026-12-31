@@ -17,6 +17,8 @@ between minor versions.
 - Update PHIVE rules to 5.1.4 and PHIVE to 13.0.3; HR CIUS validation still selects 1.0.4.
 
 ### Fixed
+- Validate the Croatian HRFISK20Data extension against its official XSD in addition to UBL 2.1;
+  use the aligned ph-ubl-hr dependency only in the eRačun module.
 - Parse and validate the same single UBL payload. Reject arbitrary XML wrappers and ambiguous SBD envelopes.
 - Incomplete PHIVE validation is no longer treated as successful.
 - Apply the configured HTTP timeout to the complete SOAP response, including its body.

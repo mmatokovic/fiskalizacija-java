@@ -25,6 +25,10 @@
             <artifactId>phive-rules-eracun</artifactId>
         </dependency>
         <dependency>
+            <groupId>com.helger.ubl</groupId>
+            <artifactId>ph-ubl-hr</artifactId>
+        </dependency>
+        <dependency>
             <groupId>org.glassfish.jaxb</groupId>
             <artifactId>jaxb-runtime</artifactId>
             <scope>runtime</scope>

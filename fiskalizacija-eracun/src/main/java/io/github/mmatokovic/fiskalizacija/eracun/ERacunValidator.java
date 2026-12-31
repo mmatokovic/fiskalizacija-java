@@ -1,17 +1,20 @@
 package io.github.mmatokovic.fiskalizacija.eracun;
 
 import com.helger.base.location.ILocation;
-import com.helger.diver.api.coord.DVRCoordinate;
+import com.helger.hrubl.EHrUblDocumentType;
 import com.helger.phive.api.EValidationBaseType;
 import com.helger.phive.api.artefact.IValidationArtefact;
 import com.helger.phive.api.execute.ValidationContext;
 import com.helger.phive.api.execute.ValidationExecutionManager;
+import com.helger.phive.api.executorset.IValidationExecutorSet;
+import com.helger.phive.api.executorset.ValidationExecutorSet;
 import com.helger.phive.api.executorset.ValidationExecutorSetRegistry;
 import com.helger.phive.api.result.ValidationResultList;
 import com.helger.phive.en16931.EN16931Validation;
 import com.helger.phive.eracun.HReRacunValidation;
 import com.helger.phive.xml.source.IValidationSourceXML;
 import com.helger.phive.xml.source.ValidationSourceXML;
+import com.helger.phive.xml.xsd.ValidationExecutorXSD;
 import io.github.mmatokovic.fiskalizacija.b2b.UblException;
 import io.github.mmatokovic.fiskalizacija.b2b.UblParser;
 import org.w3c.dom.Document;
@@ -29,7 +32,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Validacija eRačuna (UBL 2.1 Invoice ili CreditNote, po želji u StandardBusinessDocument omotnici) prema UBL XSD-u,
+ * Validacija eRačuna (UBL 2.1 Invoice ili CreditNote, po želji u StandardBusinessDocument omotnici) prema UBL i HR EXT XSD-u,
  * EN 16931 i HR CIUS pravilima ({@value #VERZIJA_HR_PRAVILA}). Thread-safe; pravila se učitavaju pri prvoj upotrebi.
  */
 public final class ERacunValidator {
@@ -52,14 +55,12 @@ public final class ERacunValidator {
         } catch (UblException e) {
             return greska(e.getMessage(), Nalaz.Sloj.OMOTNICA);
         }
-        DVRCoordinate pravila = "Invoice".equals(ubl.getLocalName())
-                ? HReRacunValidation.VID_HR_ERACUN_UBL_INVOICE_104
-                : HReRacunValidation.VID_HR_ERACUN_UBL_CREDITNOTE_104;
+        var pravila = "Invoice".equals(ubl.getLocalName()) ? Registar.RACUN : Registar.ODOBRENJE;
         var izvor = ubl == dokument.getDocumentElement()
                 ? ValidationSourceXML.create(null, dokument)
                 : ValidationSourceXML.createPartial(null, ubl);
         var rezultati = ValidationExecutionManager.executeValidation(
-                Registar.INSTANCA.getOfID(pravila), izvor, ValidationContext.createDefault(Locale.ROOT));
+                pravila, izvor, ValidationContext.createDefault(Locale.ROOT));
 
         return rezultat(rezultati, VERZIJA_HR_PRAVILA);
     }
@@ -132,11 +133,29 @@ public final class ERacunValidator {
 
     private static final class Registar {
 
-        static final ValidationExecutorSetRegistry<IValidationSourceXML> INSTANCA = new ValidationExecutorSetRegistry<>();
+        static final IValidationExecutorSet<IValidationSourceXML> RACUN;
+        static final IValidationExecutorSet<IValidationSourceXML> ODOBRENJE;
 
         static {
-            EN16931Validation.initEN16931(INSTANCA);
-            HReRacunValidation.init(INSTANCA);
+            var registar = new ValidationExecutorSetRegistry<IValidationSourceXML>();
+            EN16931Validation.initEN16931(registar);
+            HReRacunValidation.init(registar);
+            RACUN = sHrvatskomShemom(registar.getOfID(HReRacunValidation.VID_HR_ERACUN_UBL_INVOICE_104),
+                    EHrUblDocumentType.INVOICE);
+            ODOBRENJE = sHrvatskomShemom(registar.getOfID(HReRacunValidation.VID_HR_ERACUN_UBL_CREDITNOTE_104),
+                    EHrUblDocumentType.CREDIT_NOTE);
+        }
+
+        /** Zadržava EN/HR Schematrone iz PHIVE-a, ali uključuje HR ekstenziju u UBL XSD sloj. */
+        private static IValidationExecutorSet<IValidationSourceXML> sHrvatskomShemom(
+                IValidationExecutorSet<IValidationSourceXML> pravila, EHrUblDocumentType tip) {
+            var izvrsitelji = pravila.getAllExecutors();
+            if (izvrsitelji.isEmpty() || sloj(izvrsitelji.getFirst().getValidationArtefact()) != Nalaz.Sloj.XSD
+                    || izvrsitelji.stream().filter(i -> sloj(i.getValidationArtefact()) == Nalaz.Sloj.XSD).count() != 1) {
+                throw new IllegalStateException("Neočekivani XSD slojevi u " + pravila.getID());
+            }
+            izvrsitelji.set(0, ValidationExecutorXSD.create(tip.getAllXsdResources()));
+            return ValidationExecutorSet.create(pravila.getID(), pravila.getDisplayName(), pravila.getStatus(), izvrsitelji);
         }
     }
 }
