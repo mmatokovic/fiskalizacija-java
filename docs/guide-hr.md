@@ -137,11 +137,20 @@ Na grani `main` svaki neprazan `ovlasteniOib` mora sadržavati točno 11 znamenk
 uzrokuje `FiskalizacijaException` za cijeli odgovor. Provjerava se samo format. Prazan unos iz službenog
 primjera neuspjeha i dalje daje prazan popis. Prazan popis ne dokazuje ovlaštenje.
 
-`OvlastenjaFiskalizacije` (specifikacija 2.0, poglavlje 6) vraća ovlaštene OIB-ove za OIB, ili bez njega. Popis je
-dostupan samo uz ispravan potpis odgovora; `ovlasteniOibiBezProvjerePotpisa()` ga daje bez obzira na potpis.
+Na grani `main` provjerite potpis prije uporabe `greska()`. Potpisano odbijanje poput `S003` vraća se kao
+rezultat sa servisnom greškom. Poziv `ovlasteniOibi()` tada ili kod nepotvrđenog potpisa baca
+`IllegalStateException`. Metodu `ovlasteniOibiBezProvjerePotpisa()` koristite samo za dijagnostiku.
+Odgovor koji istodobno sadrži odbijanje i popis OIB-a uzrokuje `FiskalizacijaException`.
 
 ```java
-List<String> ovlasteni = client.ovlastenjaFiskalizacije("12345678903").ovlasteniOibi();
+var rezultat = client.ovlastenjaFiskalizacije();
+if (rezultat.potpisOdgovora() != PotpisOdgovora.ISPRAVAN) {
+    System.err.println(rezultat.potpisOdgovora());
+} else if (rezultat.greska() != null) {
+    System.err.println(rezultat.greska().sifra());
+} else {
+    List<String> ovlasteni = rezultat.ovlasteniOibi();
+}
 ```
 
 ## Ulazni eRačuni
@@ -240,6 +249,11 @@ try (var client = B2cClient.builder(Okruzenje.TEST, potpisivac).build()) {
 
 ### Operacije B2C
 
+CIS može vratiti HTTP 500 samo sa zaglavljem, servisnim greškama (`sXXX`) i potpisom. Kod provjere računa
+i dohvata radnog vremena SDK čuva te greške i bez elementa `Racun` ili `PoslovniProstor`.
+Prije uporabe izvornih grešaka provjerite `potpisOdgovora()`. Potpisani `s002` daje `RezultatProvjere.Ishod.GRESKE`.
+Nepotvrđeni odgovor daje `NEPOTVRDEN`. Rezultat `vXXX` bez računa ostaje neispravan.
+
 Na grani `main` obje metode TEST provjere traže da se vraćeni `Racun` podudara s poslanim po OIB-u,
 vremenu izdavanja, svim trima dijelovima broja računa, ukupnom iznosu i ZKI-ju. Pozitivni v100 traži i
 isti ID poruke. Svaki zapis mora sadržavati jednu šifru i poruku u prostoru imena f73. Uz šifre sXXX
@@ -288,6 +302,11 @@ Adresu (`adresa`) i vrijeme čekanja (`timeout`, zadano `30s`) postavite zasebno
 Na testnom okruženju 31. prosinca 2026. B2C `echo` vratio je poslani tekst. Uz javni Finin DEMO primjer
 B2B `ovlastenjaFiskalizacije()` bez OIB-a i B2C `provjera` vratili su HTTP 200 s ispravnim potpisima
 odgovora. B2C `provjera` vratila je šifru `v100`. Tim provjerama nismo evidentirali račune.
+
+Istoga dana u ponovljenom testu s istim javnim Fininim DEMO primjerom stigli su potpisani odgovori HTTP 500.
+B2C provjera računa i dohvat radnog vremena vratili su `s002`, a B2B upit ovlaštenja bez OIB-a `S003`.
+Sva tri potpisa odgovora bila su ispravna. CIS je odbio certifikat zahtjeva. Šifre ne otkrivaju točan
+uzrok. Ti pozivi potvrđuju samo obradu grešaka. Raniji v100 prethodi strožim provjerama.
 
 Za izdanje 1.0.0 nije obvezno testirati sve operacije s ovlaštenim poslovnim certifikatom. Ako pokrenete
 testove prema Poreznoj u nastavku, podijelite samo anonimizirane rezultate.
@@ -365,16 +384,16 @@ Crtica znači da provjera nije potvrđena. Nije bilo poziva produkciji.
 | B2B | `evidentirajNaplatu` | odbijanje | da | — |
 | B2B | `evidentirajOdbijanje` | — | da | — |
 | B2B | `ovlastenjaFiskalizacije(oib)` | odgovor | da | — |
-| B2B | `ovlastenjaFiskalizacije()` | odgovor | da | 200 ✓ |
+| B2B | `ovlastenjaFiskalizacije()` | odgovor | da | 200 ✓ / 500 ✓ S003 |
 | B2C | `echo` | — | da | echo |
-| B2C | `provjeriRacun / provjera` | prilagođeni XML | da | 200 ✓ v100 |
+| B2C | `provjeriRacun / provjera` | prilagođeni XML | da | 200 ✓ v100 / 500 ✓ s002 |
 | B2C | `racun` | zahtjev i odgovor | da | — |
 | B2C | `promijeniNacPlac` | — | da | — |
 | B2C | `promijeniPodatkeRacuna` | — | da | — |
 | B2C | `napojnica` | — | da | — |
 | B2C | `prijaviRadnoVrijeme` | zahtjev | da | — |
 | B2C | `obrisiRadnoVrijeme` | — | da | — |
-| B2C | `dohvatiRadnoVrijeme` | odgovor | da | — |
+| B2C | `dohvatiRadnoVrijeme` | odgovor | da | 500 ✓ s002 |
 | B2C | `prijaviRadnoVrijemeZaPoslovnice` | odgovor | da | — |
 
 Stvarna provjera v100 izvedena je metodom `provjera`. Nova metoda poziva tu istu metodu.

@@ -170,7 +170,7 @@ public final class B2bClient implements AutoCloseable {
      * Šalje {@code OvlastenjaFiskalizacijeZahtjev} za OIB.
      *
      * @param oib OIB za koji se šalje zahtjev
-     * @return ovlašteni OIB-ovi iz odgovora
+     * @return ovlašteni OIB-ovi ili servisna greška u {@link OvlastenjaFiskalizacije#greska()}
      * @throws NeispravanZahtjevException ako poruka ne prolazi XSD shemu, npr. OIB nema 11 znamenki; ništa se ne šalje
      * @throws FiskalizacijaException     ako poziv ne uspije ili odgovor nije valjan
      */
@@ -184,6 +184,17 @@ public final class B2bClient implements AutoCloseable {
         Instant primljeno = postavke.sat().instant();
         var odgovorEl = odgovorElement(zahtjev.odgovorElement(), odgovor.status(), odgovor.tijelo());
         var elementi = Xml.djeca(odgovorEl, "ovlasteniOib");
+        Greska greska = null;
+        if (Xml.dijete(odgovorEl, "Odgovor") != null) {
+            var o = procitajOdgovor(odgovorEl, odgovor.status(), odgovor.tijelo());
+            greska = o.greska();
+            if (!elementi.isEmpty() || o.prihvacenZahtjev() || greska == null || greska.sifra() == null
+                    || !greska.sifra().matches("S[0-9]{3}")) {
+                throw new FiskalizacijaException("Neispravan odgovor ovlaštenja", odgovor.status(), odgovor.tijelo(), null);
+            }
+        } else if (elementi.isEmpty()) {
+            throw new FiskalizacijaException("Nedostaju ovlaštenja ili greška", odgovor.status(), odgovor.tijelo(), null);
+        }
         if (elementi.stream().anyMatch(e -> !odgovorEl.getNamespaceURI().equals(e.getNamespaceURI())
                 || e.getElementsByTagNameNS("*", "*").getLength() != 0)) {
             throw new FiskalizacijaException("Neispravan ovlasteniOib", odgovor.status(), odgovor.tijelo(), null);
@@ -196,7 +207,7 @@ public final class B2bClient implements AutoCloseable {
             throw new FiskalizacijaException("Neispravan ovlasteniOib", odgovor.status(), odgovor.tijelo(), null);
         }
         return new OvlastenjaFiskalizacije(zahtjev.idZahtjeva(), oibi, postavke.provjeriPotpis(odgovorEl, null),
-                odgovor.status(), zahtjev.soap(), odgovor.tijelo(), primljeno);
+                odgovor.status(), zahtjev.soap(), odgovor.tijelo(), primljeno, greska);
     }
 
     /**
@@ -255,18 +266,21 @@ public final class B2bClient implements AutoCloseable {
         zahtjev.provjeriOkruzenje(postavke.okruzenje());
         Instant primljeno = postavke.sat().instant();
         var odgovorEl = odgovorElement(zahtjev.odgovorElement(), httpStatus, soapOdgovor);
-        Odgovor o;
+        var o = procitajOdgovor(odgovorEl, httpStatus, soapOdgovor);
+        return new Rezultat(zahtjev.idZahtjeva(), o,
+                postavke.provjeriPotpis(odgovorEl, null), httpStatus,
+                zahtjev.soap(), soapOdgovor, primljeno);
+    }
+
+    private static Odgovor procitajOdgovor(Element odgovorEl, int httpStatus, String soapOdgovor) {
         try {
-            o = odgovor(odgovorEl);
+            return odgovor(odgovorEl);
         } catch (NumberFormatException e) {
             throw new FiskalizacijaException("Neispravan redniBrojZapisa u odgovoru (HTTP " + httpStatus + ")",
                     httpStatus, soapOdgovor, e);
         } catch (IllegalArgumentException e) {
             throw new FiskalizacijaException(e.getMessage() + " (HTTP " + httpStatus + ")", httpStatus, soapOdgovor, e);
         }
-        return new Rezultat(zahtjev.idZahtjeva(), o,
-                postavke.provjeriPotpis(odgovorEl, null), httpStatus,
-                zahtjev.soap(), soapOdgovor, primljeno);
     }
 
     private static Element odgovorElement(String ime, int status, String tijelo) {
@@ -320,13 +334,25 @@ public final class B2bClient implements AutoCloseable {
             case "false", "0" -> false;
             default -> throw new IllegalArgumentException("Neispravan prihvacenZahtjev");
         };
-        var g = Xml.dijete(o, "greska");
         Greska greska = null;
-        if (g != null) {
-            String redniBroj = Xml.tekst(g, "redniBrojZapisa");
-            greska = new Greska(Xml.tekst(g, "sifra"), redniBroj == null ? null : Integer.valueOf(redniBroj), Xml.tekst(g, "opis"));
+        if (Xml.dijete(o, "greska") != null) {
+            var g = jedini(o, "greska");
+            String redniBroj = neobvezanTekst(g, "redniBrojZapisa");
+            greska = new Greska(neobvezanTekst(g, "sifra"), redniBroj == null ? null : Integer.valueOf(redniBroj),
+                    neobvezanTekst(g, "opis"));
         }
         return new Odgovor(id, prihvacen, greska);
+    }
+
+    private static String neobvezanTekst(Element roditelj, String ime) {
+        if (Xml.dijete(roditelj, ime) == null) {
+            return null;
+        }
+        var el = jedini(roditelj, ime);
+        if (el.getElementsByTagNameNS("*", "*").getLength() != 0) {
+            throw new IllegalArgumentException("Neispravan " + ime);
+        }
+        return el.getTextContent().trim();
     }
 
     private static Element jedini(Element roditelj, String ime) {

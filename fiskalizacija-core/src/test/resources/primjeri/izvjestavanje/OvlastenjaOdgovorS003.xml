@@ -1,0 +1,13 @@
+<!-- CIS TEST 31.12.2026., HTTP 500. Zamijenjeni ID-evi i vrijeme. Test dodaje potpis. -->
+<eizv:OvlastenjaFiskalizacijeOdgovor xmlns:eizv="http://www.porezna-uprava.gov.hr/fin/2024/types/eIzvjestavanje" eizv:id="RES-003">
+    <eizv:datumVrijemeSlanja>2026-12-31T16:00:00.0000</eizv:datumVrijemeSlanja>
+    <eizv:Odgovor>
+        <eizv:idZahtjeva>00000000-0000-4000-8000-000000000003</eizv:idZahtjeva>
+        <eizv:prihvacenZahtjev>false</eizv:prihvacenZahtjev>
+        <eizv:greska>
+            <eizv:sifra>S003</eizv:sifra>
+            <eizv:redniBrojZapisa>1</eizv:redniBrojZapisa>
+            <eizv:opis>Certifikat nije izdan od pouzdanog izdavatelja, istekao je ili je opozvan.</eizv:opis>
+        </eizv:greska>
+    </eizv:Odgovor>
+</eizv:OvlastenjaFiskalizacijeOdgovor>

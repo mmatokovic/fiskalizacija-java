@@ -45,6 +45,7 @@ class B2cClientTest {
     private final Potpisivac potpisivac = Primjeri.potpisivac();
     private final List<RecordedRequest> primljeno = new CopyOnWriteArrayList<>();
     private MockWebServer server;
+    private volatile int status = 200;
     private volatile String odgovor;
     private volatile boolean potpisati = true;
     private volatile String idPoruke;
@@ -60,7 +61,7 @@ class B2cClientTest {
                 String zahtjev = r.getBody() == null ? "" : r.getBody().utf8();
                 var id = Pattern.compile("<tns:IdPoruke>([^<]+)</tns:IdPoruke>").matcher(zahtjev);
                 String o = odgovor.replace("ID_PORUKE", idPoruke != null ? idPoruke : id.find() ? id.group(1) : "");
-                return new MockResponse.Builder().code(200).body(potpisati ? potpisi(o) : o).build();
+                return new MockResponse.Builder().code(status).body(potpisati ? potpisi(o) : o).build();
             }
         });
         server.start(InetAddress.getLoopbackAddress(), 0);
@@ -135,6 +136,53 @@ class B2cClientTest {
     private static String zapis(String sifra) {
         return "<tns:Greska><tns:SifraGreske>" + sifra + "</tns:SifraGreske>"
                 + "<tns:PorukaGreske>Rezultat provjere</tns:PorukaGreske></tns:Greska>";
+    }
+
+    @Test
+    void servisnaGreskaBezRacunaIProstoraZadrzavaPotpisIStatus() {
+        status = 500;
+        odgovor = Primjeri.tekst("/primjeri/b2c/ProvjeraOdgovorS002.xml");
+        try (var c = client()) {
+            var r = c.provjeriRacun(osnovniRacun().build());
+            assertThat(r.ishod()).isEqualTo(RezultatProvjere.Ishod.GRESKE);
+            assertThat(r.greske()).extracting(Greska::sifra).containsExactly("s002");
+            assertThat(r.odgovor().httpStatus()).isEqualTo(500);
+            assertThat(r.odgovor().prihvacen()).isFalse();
+            assertThat(r.odgovor().soapOdgovor()).contains("s002", "Signature");
+
+            potpisati = false;
+            var nepotvrden = c.provjeriRacun(osnovniRacun().build());
+            assertThat(nepotvrden.ishod()).isEqualTo(RezultatProvjere.Ishod.NEPOTVRDEN);
+            assertThatThrownBy(nepotvrden::greske).isInstanceOf(IllegalStateException.class);
+
+            potpisati = true;
+            odgovor = odgovor.replace("ProvjeraOdgovor", "DohvatiRadnoVrijemeOdgovor");
+            var rv = c.dohvatiRadnoVrijeme("12345678901", "POS001", VrstaRadnogVremena.SVE, "10987654321");
+            assertThat(rv.potpisOdgovora()).isEqualTo(PotpisOdgovora.ISPRAVAN);
+            assertThat(rv.httpStatus()).isEqualTo(500);
+            assertThat(rv.greske()).extracting(Greska::sifra).containsExactly("s002");
+            assertThat(rv.radnoVrijeme()).isNull();
+            assertThat(rv.prihvacenBezProvjerePotpisa()).isFalse();
+        }
+    }
+
+    @Test
+    void bezPoslovnogSadrzajaDopusteneSuSamoServisneGreske() {
+        status = 500;
+        var xml = Primjeri.tekst("/primjeri/b2c/ProvjeraOdgovorS002.xml");
+        try (var c = client()) {
+            for (var o : List.of(xml.replace("s002", "v100"), xml.replace("s002", "v101"),
+                    xml.replace("</tns:Greske>", zapis("v100") + "</tns:Greske>"),
+                    xml.replace("tns:SifraGreske", "SifraGreske"),
+                    xml.replace("s002", "s002</tns:SifraGreske><tns:SifraGreske>s003"),
+                    xml.replace("ID_PORUKE", "drugi-id"), xml.replace("<tns:Greske>", "<tns:Jir/><tns:Greske>"))) {
+                odgovor = o;
+                assertThatThrownBy(() -> c.provjeriRacun(osnovniRacun().build())).isInstanceOf(FiskalizacijaException.class);
+                odgovor = o.replace("ProvjeraOdgovor", "DohvatiRadnoVrijemeOdgovor");
+                assertThatThrownBy(() -> c.dohvatiRadnoVrijeme("12345678901", "POS001", VrstaRadnogVremena.SVE, "10987654321"))
+                        .isInstanceOf(FiskalizacijaException.class);
+            }
+        }
     }
 
     @Test

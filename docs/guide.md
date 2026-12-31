@@ -130,11 +130,20 @@ On `main`, every non-empty `ovlasteniOib` must contain exactly 11 digits. One ma
 the entire response with `FiskalizacijaException`. This checks format only. An empty entry in the official
 failure example still yields an empty list. Never infer permission from an empty result.
 
-`OvlastenjaFiskalizacije` (specification 2.0, chapter 6) returns the authorised OIBs for an OIB, or without one. The
-list is available only with a valid response signature; `ovlasteniOibiBezProvjerePotpisa()` gives it regardless.
+On `main`, check the signature before using `greska()`. A signed service rejection such as `S003` is a
+result with a service error. Calling `ovlasteniOibi()` on that result or an unverified response throws
+`IllegalStateException`. Use `ovlasteniOibiBezProvjerePotpisa()` for diagnostics only. A response mixing a
+service rejection and an OIB list raises `FiskalizacijaException`.
 
 ```java
-List<String> ovlasteni = client.ovlastenjaFiskalizacije("12345678903").ovlasteniOibi();
+var rezultat = client.ovlastenjaFiskalizacije();
+if (rezultat.potpisOdgovora() != PotpisOdgovora.ISPRAVAN) {
+    System.err.println(rezultat.potpisOdgovora());
+} else if (rezultat.greska() != null) {
+    System.err.println(rezultat.greska().sifra());
+} else {
+    List<String> ovlasteni = rezultat.ovlasteniOibi();
+}
 ```
 
 ## Received eRačun
@@ -234,6 +243,11 @@ try (var client = B2cClient.builder(Okruzenje.TEST, potpisivac).build()) {
 
 ### B2C operations
 
+CIS may return HTTP 500 with only a header, service errors (`sXXX`) and signature. For invoice checks
+and working-hours lookup the SDK preserves these errors even without `Racun` or `PoslovniProstor`.
+Check `potpisOdgovora()` before using raw errors. A signed `s002` gives `RezultatProvjere.Ishod.GRESKE`.
+An unverified response gives `NEPOTVRDEN`. A `vXXX` result without the invoice remains invalid.
+
 On `main`, both TEST check methods require the returned `Racun` to match the submitted OIB, issue time,
 all three parts of the invoice number, total and ZKI. A positive v100 also requires a matching message ID.
 Each result must have one code and message in the f73 namespace. The service uses vXXX in addition to
@@ -282,6 +296,11 @@ Set `adresa` and `timeout` (default `30s`) independently under `b2b` and `b2c`.
 On 31 December 2026, B2C `echo` returned the requested text. With Fina’s public DEMO sample,
 B2B `ovlastenjaFiskalizacije()` without an OIB and B2C `provjera` both returned HTTP 200 with verified
 response signatures. The latter returned `v100`. These checks did not register any invoices.
+
+Later that day, the same public Fina DEMO sample received signed HTTP 500 responses. B2C invoice check
+and working-hours lookup returned `s002`. B2B authorisations without an OIB returned `S003`.
+All three response signatures verified. CIS rejected the request certificate. The codes do not identify
+the exact cause. These calls confirm error handling only. The earlier v100 predates the stricter checks.
 
 Full testing with an authorised business certificate is optional for 1.0.0. If you run the live tests
 below, share only redacted results.
@@ -359,16 +378,16 @@ A dash means no evidence claimed. No production calls were made.
 | B2B | `evidentirajNaplatu` | rejection | yes | — |
 | B2B | `evidentirajOdbijanje` | — | yes | — |
 | B2B | `ovlastenjaFiskalizacije(oib)` | response | yes | — |
-| B2B | `ovlastenjaFiskalizacije()` | response | yes | 200 ✓ |
+| B2B | `ovlastenjaFiskalizacije()` | response | yes | 200 ✓ / 500 ✓ S003 |
 | B2C | `echo` | — | yes | echo |
-| B2C | `provjeriRacun / provjera` | adapted XML | yes | 200 ✓ v100 |
+| B2C | `provjeriRacun / provjera` | adapted XML | yes | 200 ✓ v100 / 500 ✓ s002 |
 | B2C | `racun` | request and response | yes | — |
 | B2C | `promijeniNacPlac` | — | yes | — |
 | B2C | `promijeniPodatkeRacuna` | — | yes | — |
 | B2C | `napojnica` | — | yes | — |
 | B2C | `prijaviRadnoVrijeme` | request | yes | — |
 | B2C | `obrisiRadnoVrijeme` | — | yes | — |
-| B2C | `dohvatiRadnoVrijeme` | response | yes | — |
+| B2C | `dohvatiRadnoVrijeme` | response | yes | 500 ✓ s002 |
 | B2C | `prijaviRadnoVrijemeZaPoslovnice` | response | yes | — |
 
 The live v100 check used `provjera`. The typed method delegates to it.

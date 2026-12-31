@@ -166,6 +166,7 @@ class B2bClientTest {
         var r = client().ovlastenjaFiskalizacije("12345678903");
 
         assertEquals(PotpisOdgovora.ISPRAVAN, r.potpisOdgovora());
+        assertNull(r.greska());
         assertEquals(List.of("11111111119", "12345678903"), r.ovlasteniOibi());
         assertFalse(r.toString().contains("11111111119"));
         assertFalse(r.toString().contains("12345678903"));
@@ -191,6 +192,45 @@ class B2bClientTest {
             assertEquals(200, e.httpStatus());
             assertEquals(poslano.getFirst(), e.soapOdgovor());
             assertFalse(e.getMessage().contains(vrijednost));
+        }
+    }
+
+    @Test
+    void servisnaGreskaNijePrazanPopisOvlastenja() {
+        status = 500;
+        potpisati = "OvlastenjaFiskalizacijeOdgovor";
+        odgovor = soap(Primjeri.tekst("/primjeri/izvjestavanje/OvlastenjaOdgovorS003.xml"));
+        try (var c = client()) {
+            var r = c.ovlastenjaFiskalizacije();
+            assertEquals(PotpisOdgovora.ISPRAVAN, r.potpisOdgovora());
+            assertEquals(500, r.httpStatus());
+            assertEquals(poslano.getFirst(), r.soapOdgovor());
+            assertEquals("S003", r.greska().sifra());
+            assertEquals(1, r.greska().redniBrojZapisa());
+            assertTrue(r.greska().opis().startsWith("Certifikat"));
+            assertThrows(IllegalStateException.class, r::ovlasteniOibi);
+
+            potpisati = null;
+            var nepotvrden = c.ovlastenjaFiskalizacije("12345678903");
+            assertEquals(PotpisOdgovora.NEDOSTAJE, nepotvrden.potpisOdgovora());
+            assertThrows(IllegalStateException.class, nepotvrden::ovlasteniOibi);
+        }
+    }
+
+    @Test
+    void proturjecanOdgovorOvlastenjaJeIznimka() {
+        status = 500;
+        potpisati = "OvlastenjaFiskalizacijeOdgovor";
+        var xml = Primjeri.tekst("/primjeri/izvjestavanje/OvlastenjaOdgovorS003.xml");
+        try (var c = client()) {
+            for (var o : List.of(xml.replace("false", "true"), xml.replace("S003", ""),
+                    xml.replace("eizv:sifra", "sifra"), xml.replace("S003", "S003</eizv:sifra><eizv:sifra>S004"),
+                    xml.replace("<eizv:Odgovor>", "<eizv:ovlasteniOib>12345678903</eizv:ovlasteniOib><eizv:Odgovor>"))) {
+                odgovor = soap(o);
+                var e = assertThrows(FiskalizacijaException.class, c::ovlastenjaFiskalizacije);
+                assertEquals(500, e.httpStatus());
+                assertEquals(poslano.getLast(), e.soapOdgovor());
+            }
         }
     }
 

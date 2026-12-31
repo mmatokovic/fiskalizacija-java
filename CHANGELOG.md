@@ -23,6 +23,11 @@ between minor versions.
 - Update PHIVE rules to 5.1.4 and PHIVE to 13.0.3; HR CIUS validation still selects 1.0.4.
 
 ### Fixed
+- Preserve B2C service errors such as `s002` without an echoed invoice or premises. Successful responses still
+  require the original business identifiers.
+- Expose B2B authorisation service errors such as `S003` through `OvlastenjaFiskalizacije.greska()`.
+  `ovlasteniOibi()` throws on service errors. The record gains a component and retains its previous constructor.
+  Update record patterns that destructure it.
 - Check the returned premises and taxpayer against working-hours requests and reject impossible dates.
 - Match B2C invoice checks to the submitted invoice and reject ambiguous codes or namespaces.
 - Reject ambiguous UBL identifiers, dates, types and parties. Tolerant parsing reports the affected fields.

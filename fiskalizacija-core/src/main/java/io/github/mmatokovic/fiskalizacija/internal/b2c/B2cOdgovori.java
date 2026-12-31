@@ -13,6 +13,7 @@ import io.github.mmatokovic.fiskalizacija.b2c.Redovno;
 import io.github.mmatokovic.fiskalizacija.internal.xml.Xml;
 import org.w3c.dom.Element;
 
+import javax.xml.crypto.dsig.XMLSignature;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -35,16 +36,31 @@ public final class B2cOdgovori {
         switch (odgovor.getLocalName()) {
             case "DohvatiRadnoVrijemeOdgovor" -> {
                 var prostor = Xml.dijete(odgovor, "PoslovniProstor");
-                return istiPodaci(zahtjev, prostor, "Oib", "OznPosPr");
+                return prostor == null ? samoServisneGreske(odgovor) : istiPodaci(zahtjev, prostor, "Oib", "OznPosPr");
             }
             case "ProvjeraOdgovor" -> {
-                return ispravnaProvjera(zahtjev, odgovor);
+                return Xml.dijete(odgovor, "Racun") == null ? samoServisneGreske(odgovor) : ispravnaProvjera(zahtjev, odgovor);
             }
         }
         var grupa = Xml.dijete(odgovor, "PoslovniProstoriOdgovor");
         return grupa == null || Xml.djeca(grupa, "PoslovnicaOdgovor").stream().allMatch(p ->
                 B2cZahtjevi.NS_F73.equals(p.getNamespaceURI()) && jednoznacno(p, "OznPosPr", "PorukaOdgovora", "Greske")
                         && jednoznacno(Xml.dijete(p, "PorukaOdgovora"), "SifraPoruke"));
+    }
+
+    private static boolean samoServisneGreske(Element odgovor) {
+        for (var n = odgovor.getFirstChild(); n != null; n = n.getNextSibling()) {
+            if (!(n instanceof Element e)) {
+                continue;
+            }
+            if (XMLSignature.XMLNS.equals(e.getNamespaceURI()) && "Signature".equals(e.getLocalName())) {
+                continue;
+            }
+            if (!"Zaglavlje".equals(e.getLocalName()) && !"Greske".equals(e.getLocalName())) {
+                return false;
+            }
+        }
+        return Xml.dijete(odgovor, "Zaglavlje") != null && ispravneSifre(odgovor, false);
     }
 
     private static boolean ispravnaProvjera(Element zahtjev, Element odgovor) {
@@ -61,11 +77,11 @@ public final class B2cOdgovori {
             return false;
         }
 
-        return ispravneSifre(odgovor);
+        return ispravneSifre(odgovor, true);
     }
 
     // f73 propisuje sXXX, ali provjera vraća i vXXX.
-    private static boolean ispravneSifre(Element odgovor) {
+    private static boolean ispravneSifre(Element odgovor, boolean dopustiProvjeru) {
         var greske = Xml.dijete(odgovor, "Greske");
         if (greske == null) {
             return false;
@@ -83,7 +99,8 @@ public final class B2cOdgovori {
                 return false;
             }
             String sifra = Xml.tekst(g, "SifraGreske");
-            if (sifra == null || !sifra.matches("[sv][0-9]{3}") || Xml.dijete(g, "PorukaGreske") == null) {
+            if (sifra == null || !sifra.matches(dopustiProvjeru ? "[sv][0-9]{3}" : "s[0-9]{3}")
+                    || Xml.dijete(g, "PorukaGreske") == null) {
                 return false;
             }
             if ("v100".equals(sifra)) {

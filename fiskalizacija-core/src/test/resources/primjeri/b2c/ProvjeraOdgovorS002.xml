@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- CIS TEST 31.12.2026., HTTP 500. Zamijenjeni ID-evi i vrijeme. Test dodaje potpis. -->
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+    <soap:Body>
+        <tns:ProvjeraOdgovor xmlns:tns="http://www.apis-it.hr/fin/2012/types/f73" Id="G0x1">
+            <tns:Zaglavlje>
+                <tns:IdPoruke>ID_PORUKE</tns:IdPoruke>
+                <tns:DatumVrijeme>31.12.2026T16:00:00</tns:DatumVrijeme>
+            </tns:Zaglavlje>
+            <tns:Greske>
+                <tns:Greska>
+                    <tns:SifraGreske>s002</tns:SifraGreske>
+                    <tns:PorukaGreske>Certifikat nije izdan od pružatelja usluga povjerenja s pouzdanog popisa u skladu s eIDAS uredbom ili je istekao ili je ukinut.</tns:PorukaGreske>
+                </tns:Greska>
+            </tns:Greske>
+        </tns:ProvjeraOdgovor>
+    </soap:Body>
+</soap:Envelope>
