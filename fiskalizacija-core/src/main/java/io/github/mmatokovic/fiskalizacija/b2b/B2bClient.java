@@ -258,13 +258,8 @@ public final class B2bClient implements AutoCloseable {
         } catch (NumberFormatException e) {
             throw new FiskalizacijaException("Neispravan redniBrojZapisa u odgovoru (HTTP " + httpStatus + ")",
                     httpStatus, soapOdgovor, e);
-        }
-        if (o == null) {
-            throw new FiskalizacijaException(zahtjev.odgovorElement() + " ne sadrži element Odgovor (HTTP " + httpStatus + ")",
-                    httpStatus, soapOdgovor, null);
-        }
-        if (o.idZahtjeva() == null) {
-            throw new FiskalizacijaException("Odgovor nema idZahtjeva (HTTP " + httpStatus + ")", httpStatus, soapOdgovor, null);
+        } catch (IllegalArgumentException e) {
+            throw new FiskalizacijaException(e.getMessage() + " (HTTP " + httpStatus + ")", httpStatus, soapOdgovor, e);
         }
         return new Rezultat(zahtjev.idZahtjeva(), o,
                 postavke.provjeriPotpis(odgovorEl, null), httpStatus,
@@ -329,19 +324,32 @@ public final class B2bClient implements AutoCloseable {
         return postavke.provjeriPotpis(odgovorEl, primljen);
     }
 
-    static Odgovor odgovor(Element odgovorElement) {
-        var o = Xml.dijete(odgovorElement, "Odgovor");
-        if (o == null) {
-            return null;
+    private static Odgovor odgovor(Element odgovorElement) {
+        var o = jedini(odgovorElement, "Odgovor");
+        String id = jedini(o, "idZahtjeva").getTextContent().trim();
+        if (id.isEmpty()) {
+            throw new IllegalArgumentException("Prazan idZahtjeva");
         }
+        boolean prihvacen = switch (jedini(o, "prihvacenZahtjev").getTextContent().trim()) {
+            case "true", "1" -> true;
+            case "false", "0" -> false;
+            default -> throw new IllegalArgumentException("Neispravan prihvacenZahtjev");
+        };
         var g = Xml.dijete(o, "greska");
         Greska greska = null;
         if (g != null) {
             String redniBroj = Xml.tekst(g, "redniBrojZapisa");
             greska = new Greska(Xml.tekst(g, "sifra"), redniBroj == null ? null : Integer.valueOf(redniBroj), Xml.tekst(g, "opis"));
         }
-        String prihvacen = Xml.tekst(o, "prihvacenZahtjev");
-        return new Odgovor(Xml.tekst(o, "idZahtjeva"), "true".equals(prihvacen) || "1".equals(prihvacen), greska);
+        return new Odgovor(id, prihvacen, greska);
+    }
+
+    private static Element jedini(Element roditelj, String ime) {
+        var elementi = Xml.djeca(roditelj, ime);
+        if (elementi.size() != 1) {
+            throw new IllegalArgumentException("Odgovor mora sadržavati točno jedan " + ime);
+        }
+        return elementi.getFirst();
     }
 
     /** Postavke klijenta; zadane vrijednosti odgovaraju odabranom {@link Okruzenje}. */

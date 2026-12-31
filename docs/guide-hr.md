@@ -135,7 +135,8 @@ Lokalna validacija nije potvrda prihvata CIS-a ili dokaz dostave.
 
 Cijeli primjer [FiskalizacijaRacuna](../fiskalizacija-examples/src/main/java/io/github/mmatokovic/fiskalizacija/primjeri/FiskalizacijaRacuna.java) koristi paket
 `io.github.mmatokovic.fiskalizacija.b2c` (v2.7, shema f73). Odgovor može sadržavati JIR i kad
-`prihvacen()` vraća `false`. JIR i poveznicu za QR kod koristite tek nakon provjere odgovora.
+`prihvacen()` vraća `false`. `QrKod.poveznica(r, racun)` koristi JIR samo za potvrđeni prihvat, inače ZKI.
+Za grupnu prijavu radnog vremena provjerite `poslovnice()`. Svaka vraćena poslovnica mora imati potvrdu bez grešaka.
 
 ```java
 var racun = Racun.builder("12345678903", LocalDateTime.now(ZoneId.of("Europe/Zagreb")),

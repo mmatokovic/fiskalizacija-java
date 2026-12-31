@@ -128,7 +128,8 @@ Local validation is not CIS acceptance or proof of delivery.
 
 See [FiskalizacijaRacuna](../fiskalizacija-examples/src/main/java/io/github/mmatokovic/fiskalizacija/primjeri/FiskalizacijaRacuna.java) for the complete example using
 `io.github.mmatokovic.fiskalizacija.b2c` (v2.7, schema f73). A response may contain a JIR even when
-`prihvacen()` is false. Use the JIR and QR link only after verifying the response.
+`prihvacen()` is false. `QrKod.poveznica(r, racun)` uses the JIR only for confirmed acceptance and the ZKI otherwise.
+For grouped working hours, check `poslovnice()` for details. Every returned entry must have confirmation without errors.
 
 ```java
 var racun = Racun.builder("12345678903", LocalDateTime.now(ZoneId.of("Europe/Zagreb")),

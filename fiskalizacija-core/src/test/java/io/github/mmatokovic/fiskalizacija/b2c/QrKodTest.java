@@ -34,6 +34,15 @@ class QrKodTest {
     }
 
     @Test
+    void identifikatorNeSmijeDodatiParametar() {
+        var vrijeme = LocalDateTime.of(2026, 3, 1, 12, 0);
+        assertThatThrownBy(() -> QrKod.poveznica(JIR + "&izn=0", vrijeme, BigDecimal.ONE))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> QrKod.poveznicaZki("a".repeat(32) + "&izn=0", vrijeme, BigDecimal.ONE))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void iznosSViseOdDvijeDecimaleJeGreska() {
         assertThatThrownBy(() -> QrKod.poveznica(JIR, LocalDateTime.of(2021, 1, 1, 19, 0), new BigDecimal("1.005")))
                 .isInstanceOf(IllegalArgumentException.class);

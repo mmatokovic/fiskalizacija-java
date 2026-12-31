@@ -17,6 +17,8 @@ between minor versions.
 - Update PHIVE rules to 5.1.4 and PHIVE to 13.0.3; HR CIUS validation still selects 1.0.4.
 
 ### Fixed
+- Reject missing, invalid or duplicate B2B acceptance flags. Require confirmation for every returned B2C premises record.
+- Validate QR identifiers and use the ZKI when the response does not confirm acceptance with a valid signature.
 - Require one VAT total in the document currency and report invalid Croatian CompanyID values even when EndpointID is valid.
 - Validate the Croatian HRFISK20Data extension against its official XSD in addition to UBL 2.1;
   use the aligned ph-ubl-hr dependency only in the eRačun module.

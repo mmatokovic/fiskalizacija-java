@@ -18,6 +18,8 @@ import mockwebserver3.RecordedRequest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -470,6 +472,19 @@ class B2bClientTest {
 
         assertEquals(200, e.httpStatus());
         assertTrue(e.getMessage().contains("Neispravna poruka"), e.getMessage());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "<eizv:prihvacenZahtjev/>", "<eizv:prihvacenZahtjev>da</eizv:prihvacenZahtjev>",
+            "<eizv:prihvacenZahtjev>true</eizv:prihvacenZahtjev><eizv:prihvacenZahtjev>false</eizv:prihvacenZahtjev>"})
+    void neispravanPrihvatNijePoslovnoOdbijanje(String prihvacen) {
+        status = 200;
+        odgovor = potpisanOdgovor("EvidentirajNaplatuOdgovor", prihvacen);
+
+        var e = assertThrows(FiskalizacijaException.class, () -> client().evidentirajNaplatu(naplata()));
+
+        assertTrue(e.getMessage().contains("prihvacenZahtjev"));
+        assertEquals(200, e.httpStatus());
     }
 
     @Test

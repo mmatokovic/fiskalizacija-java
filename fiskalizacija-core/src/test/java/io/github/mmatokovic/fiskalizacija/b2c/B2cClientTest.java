@@ -77,6 +77,7 @@ class B2cClientTest {
 
         assertThat(rezultat.prihvacen()).isTrue();
         assertThat(rezultat.jir()).isEqualTo(JIR);
+        assertThat(QrKod.poveznica(rezultat, sluzbeniPrimjer())).contains("?jir=" + JIR + "&");
         assertThat(rezultat.potpisOdgovora()).isEqualTo(PotpisOdgovora.ISPRAVAN);
         var ocekivano = Xml.parsiraj(Primjeri.tekst("/primjeri/b2c/RacunZahtjev.xml")).getDocumentElement();
         assertThat(jednako(element(poslano(), "Racun"), element(ocekivano, "Racun"))).as(rezultat.soapZahtjev()).isTrue();
@@ -145,6 +146,7 @@ class B2cClientTest {
 
         assertThat(rezultat.potpisOdgovora()).isEqualTo(PotpisOdgovora.NEDOSTAJE);
         assertThat(rezultat.prihvacenBezProvjerePotpisa()).isTrue();
+        assertThat(QrKod.poveznica(rezultat, osnovniRacun().build())).contains("?zki=" + rezultat.zastKod() + "&");
         assertThat(rezultat.prihvacen()).isFalse();
     }
 
@@ -354,6 +356,25 @@ class B2cClientTest {
         assertThat(rezultat.poslovnice()).extracting(PoslovnicaOdgovor::oznPosPr).containsExactly("POS01", "POS02", "POS03");
         assertThat(rezultat.poslovnice()).allSatisfy(p -> assertThat(p.poruka().sifraPoruke()).isEqualTo("p003"));
         assertThat(element(element(element(poslano(), "PoslovniProstori"), "Poslovnica"), "Redovno")).isNotNull();
+    }
+
+    @Test
+    void odbijenaPoslovnicaIskljucujeGrupniPrihvat() {
+        var xml = Primjeri.tekst("/primjeri/b2c/PrijaviRadnoVrijemeZaPoslovniceOdgovor.xml");
+        var greska = "<fis:Greske><fis:Greska><fis:SifraGreske>s001</fis:SifraGreske></fis:Greska></fis:Greske>";
+        var potvrda = "<fis:PorukaOdgovora>.*?</fis:PorukaOdgovora>";
+        var redovno = Redovno.jednokratno(LocalDate.of(2026, 3, 5), null, null, List.of(new Jednokratno(8, "09:00", "13:00")));
+        var poslovnice = List.of("POS01", "POS02", "POS03").stream().map(p -> Poslovnica.redovno(p, redovno)).toList();
+
+        for (var poruka : List.of(xml.replaceFirst(potvrda, greska), xml.replaceAll(potvrda, greska), xml.replaceFirst(potvrda, ""))) {
+            odgovor = poruka;
+            var r = client().prijaviRadnoVrijemeZaPoslovnice("12345678901", poslovnice, "10987654321");
+
+            assertThat(r.potpisOdgovora()).isEqualTo(PotpisOdgovora.ISPRAVAN);
+            assertThat(r.poslovnice()).hasSize(3);
+            assertThat(r.prihvacenBezProvjerePotpisa()).isFalse();
+            assertThat(r.prihvacen()).isFalse();
+        }
     }
 
     private B2cClient client() {

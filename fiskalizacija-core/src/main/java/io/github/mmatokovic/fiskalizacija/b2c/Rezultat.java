@@ -49,10 +49,16 @@ public record Rezultat(
     /**
      * Što piše u odgovoru, bez obzira na potpis. Ako je ovo {@code true}, a {@link #prihvacen()} {@code false},
      * provjerite {@link #potpisOdgovora()} i postavke potpisnika ({@link B2cClient.Builder#potpisnikOdgovora}).
-     * Kod {@link B2cClient#prijaviRadnoVrijemeZaPoslovnice} ishod svake poslovnice je u {@link #poslovnice()}.
+     * Kod {@link B2cClient#prijaviRadnoVrijemeZaPoslovnice} svaka poslovnica mora imati potvrdu bez grešaka u {@link #poslovnice()}.
      */
     public boolean prihvacenBezProvjerePotpisa() {
-        return greske.isEmpty() && (jir != null || poruka != null || radnoVrijeme != null || !poslovnice.isEmpty());
+        if (!greske.isEmpty()) {
+            return false;
+        }
+        if (!poslovnice.isEmpty()) {
+            return poslovnice.stream().allMatch(p -> p.poruka() != null && p.greske().isEmpty());
+        }
+        return jir != null || poruka != null || radnoVrijeme != null;
     }
 
     /** Bez sirovih SOAP poruka, koje sadrže OIB-e, iznose i certifikat. */
