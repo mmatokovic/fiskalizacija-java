@@ -25,7 +25,9 @@ The library follows the official sources, which are the documentation for its de
 
 ## Rules
 
-- `fiskalizacija-core` must have no external dependencies, only the JDK.
+- `fiskalizacija-core` must have no external dependencies, only the JDK. Maven Enforcer runs
+  `jdk-only-core` during validation and permits only test-scoped dependencies, including transitives.
+  CI also runs `jdeps --list-deps` on the standalone core JAR on both supported CI JDKs.
 - The public API is `io.github.mmatokovic.fiskalizacija` (shared), `io.github.mmatokovic.fiskalizacija.b2b` (Fiskalizacija 2.0) and `io.github.mmatokovic.fiskalizacija.b2c` (Fiskalizacija 1.0). `fiskalizacija-eracun` adds
   `io.github.mmatokovic.fiskalizacija.eracun` and `fiskalizacija-spring-boot-starter` adds
   `io.github.mmatokovic.fiskalizacija.spring`. Everything else goes in `io.github.mmatokovic.fiskalizacija.internal`, which
@@ -50,6 +52,11 @@ HR CIUS rules. Before tagging, integrate the release and verify that Invoice and
 boundary and historical documents. Check the Java 21 and 25 builds and the Java 21 migration notice.
 
 ### 1.0.0
+
+- [ ] After 0.3.0, review the exported types, record components, error contracts and configuration defaults.
+- [ ] Freeze the proposed API at `1.0.0-rc.1` and publish the candidate using the release procedure.
+- [ ] Test upgrading a consumer, review compatibility reports and document migration steps.
+- [ ] Resolve regressions and repeat verification before tagging 1.0.0. If the API changes, test another candidate.
 
 CI runs japicmp against 0.2.0 for all three published modules on JDK 21. It fails on binary
 incompatibilities outside the internal packages. Run `python3 .github/scripts/check_api.py` after
@@ -76,6 +83,20 @@ AS4 exchange is not a prerequisite for a stable fiscalization SDK. If added, iso
 with its own AMS/MPS discovery, SBDH, certificate/trust and AS4 transport tests, following the
 [official technical standards](https://porezna.gov.hr/fiskalizacija/bezgotovinski-racuni/eracun).
 An access point must also pass the [official conformance testing](https://porezna.gov.hr/fiskalizacija/bezgotovinski-racuni/bezgotovinski-racuni-novosti/o/pokrenut-portal-za-testiranje).
+
+## Compatibility policy for 1.x
+
+The public packages listed under [Rules](#rules) and documented starter configuration form the supported API.
+The 1.x line targets Java 21 or later. Preserve binary and source compatibility for supported usage in patch
+and minor releases. Keep existing record components, method signatures and configuration keys stable.
+Deprecate APIs with a documented replacement before removal in a major release. Raising the minimum Java
+version or making incompatible public API changes requires a new major version.
+
+Patch releases fix defects. Minor releases may add compatible functionality. Official schema, validation
+rule and certificate changes can affect acceptance of existing data. Explain the affected versions, dates
+and migration steps in the changelog. Internal packages, exact diagnostic text and sample code are outside
+the compatibility guarantee. Compare each release to the latest stable baseline and review behaviour as
+well as the binary report.
 
 ## Releasing
 

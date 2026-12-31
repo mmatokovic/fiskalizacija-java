@@ -7,7 +7,8 @@
 [Dokumentacija na hrvatskom jeziku](docs/guide-hr.md) · [Integration guide](docs/guide.md) · [Changelog](CHANGELOG.md)
 
 Java SDK for Croatian fiscalization. Read UBL invoices, validate eRačuni and send signed requests
-to Porezna uprava. The core client uses only the JDK.
+to Porezna uprava. The core client has zero external runtime dependencies.
+Maven Enforcer checks this on every build. The validator and Spring Boot starter are optional.
 
 - **Fiskalizacija 2.0** covers issued and received eRačuni, payments, rejections, supplies without an eRačun and authorisations.
 - **Fiskalizacija 1.0** covers consumer invoices, ZKI, JIR, QR links, payment changes, tips and business hours.
@@ -30,7 +31,8 @@ This independent project has no affiliation with Porezna uprava, Fina or APIS IT
 
 PHIVE and HR CIUS versions apply to `fiskalizacija-eracun`. Java 21 is the new minimum on `main`
 and for the next release (0.3.0); Java 17 users should stay on 0.2.0.
-Before 1.0.0, minor releases may change the public API. The installation snippets below use the latest published release.
+Before 1.0.0, minor releases may change the public API.
+See the [1.x compatibility policy](CONTRIBUTING.md#compatibility-policy-for-1x). The installation snippets below use the latest published release.
 
 > **Validation limits.** The validator uses HR CIUS 1.0.4. Passing `HR-BR-25` alone does not confirm that a KPD
 > code is valid on the invoice date. For invoices from 1 January 2027, review your mappings and apply the
