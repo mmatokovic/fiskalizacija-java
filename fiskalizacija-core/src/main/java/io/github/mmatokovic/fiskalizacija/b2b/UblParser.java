@@ -32,9 +32,11 @@ import java.util.Map;
  */
 public final class UblParser {
 
+    private static final String NS_INVOICE = "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2";
+    private static final String NS_CREDIT_NOTE = "urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2";
+    private static final String NS_SBD = "http://www.unece.org/cefact/namespaces/StandardBusinessDocumentHeader";
+
     private static final Map<String, String> NS = Map.of(
-            "inv", "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2",
-            "cn", "urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2",
             "cac", "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2",
             "cbc", "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2",
             "ext", "urn:oasis:names:specification:ubl:schema:xsd:CommonExtensionComponents-2",
@@ -86,10 +88,7 @@ public final class UblParser {
      */
     public static Racun racun(Document dokument, List<String> greske) {
         var c = new Citac(greske);
-        var root = (Element) c.cvor(dokument, "//inv:Invoice | //cn:CreditNote");
-        if (root == null) {
-            throw new UblException(List.of("Dokument ne sadrži UBL Invoice ni CreditNote"));
-        }
+        var root = izdvoji(dokument);
         boolean invoice = "Invoice".equals(root.getLocalName());
         var prethodni = prethodniRacuni(c, root);
         var izdavatelj = izdavatelj(c, root);
@@ -123,6 +122,44 @@ public final class UblParser {
                 troskovi,
                 stavke,
                 "true".equals(kopija) || "1".equals(kopija));
+    }
+
+    /**
+     * Vraća korijenski UBL element ili jedini izravni poslovni dokument u SBD omotnici.
+     * Provjerava strukturu omotnice, ne i sadržaj zaglavlja SBDH.
+     *
+     * @throws UblException ako dokument nije Invoice/CreditNote ili je omotnica neispravna
+     */
+    public static Element izdvoji(Document dokument) {
+        var root = dokument.getDocumentElement();
+        if (jeRacun(root)) {
+            return root;
+        }
+        if (element(root, NS_SBD, "StandardBusinessDocument")) {
+            var djeca = new ArrayList<Element>();
+            for (var n = root.getFirstChild(); n != null; n = n.getNextSibling()) {
+                if (n instanceof Element e) {
+                    djeca.add(e);
+                } else if ((n.getNodeType() == Node.TEXT_NODE || n.getNodeType() == Node.CDATA_SECTION_NODE)
+                        && !n.getTextContent().isBlank()) {
+                    throw new UblException(List.of("Neispravna StandardBusinessDocument omotnica"));
+                }
+            }
+            if (djeca.size() == 2 && element(djeca.getFirst(), NS_SBD, "StandardBusinessDocumentHeader")
+                    && jeRacun(djeca.getLast())) {
+                return djeca.getLast();
+            }
+            throw new UblException(List.of("StandardBusinessDocument mora sadržavati jedno SBDH zaglavlje i jedan UBL Invoice ili CreditNote"));
+        }
+        throw new UblException(List.of("Dokument ne sadrži UBL Invoice ni CreditNote"));
+    }
+
+    private static boolean jeRacun(Element e) {
+        return element(e, NS_INVOICE, "Invoice") || element(e, NS_CREDIT_NOTE, "CreditNote");
+    }
+
+    private static boolean element(Element e, String ns, String ime) {
+        return e != null && ns.equals(e.getNamespaceURI()) && ime.equals(e.getLocalName());
     }
 
     private static List<PrethodniRacun> prethodniRacuni(Citac c, Element root) {

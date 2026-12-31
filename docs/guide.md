@@ -102,6 +102,26 @@ var greske = new ArrayList<String>();
 Racun racun = UblParser.racun(xml, greske);
 ```
 
+## Validation results
+
+On `main` (planned for 0.3.0), `ERacunValidator.validiraj(xml)` returns the selected HR CIUS version,
+overall outcome and findings. Each `Nalaz` identifies its layer (`XML`, `OMOTNICA`, `XSD`, `EN_16931`,
+`HR_CIUS` or `NEPOZNAT`), severity, rule, message and location.
+
+```java
+var rezultat = ERacunValidator.validiraj(xml);
+System.out.println(rezultat.verzijaHrPravila());
+System.out.println(rezultat.ishod());
+rezultat.nalazi().forEach(n -> System.out.println(n.sloj() + " " + n.pravilo() + ": " + n.poruka()));
+```
+
+Only `ISPRAVAN` is a successful validation. `NEISPRAVAN` means the input fails a check;
+`NEPOTPUN` means the engine could not establish validity. Never send an invoice as validated on that basis.
+The HR rule version is null if parsing or envelope selection fails before a rule set is selected.
+When a StandardBusinessDocument is used, parser and validator require the SBDH header and exactly one
+direct Invoice or CreditNote payload. They do not validate header contents, delivery metadata or AS4 transport.
+Local validation is not CIS acceptance or proof of delivery.
+
 ## B2C
 
 See [FiskalizacijaRacuna](../fiskalizacija-examples/src/main/java/io/github/mmatokovic/fiskalizacija/primjeri/FiskalizacijaRacuna.java) for the complete example using

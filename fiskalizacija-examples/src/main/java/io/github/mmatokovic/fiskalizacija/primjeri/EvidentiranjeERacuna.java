@@ -12,6 +12,7 @@ public final class EvidentiranjeERacuna {
 
         var validacija = ERacunValidator.validiraj(xml);
         if (!validacija.ispravan()) {
+            System.out.println("Validacija: " + validacija.ishod());
             validacija.greske().forEach(n -> System.out.println(n.pravilo() + ": " + n.poruka()));
             return;
         }

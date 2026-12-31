@@ -109,6 +109,26 @@ var greske = new ArrayList<String>();
 Racun racun = UblParser.racun(xml, greske);
 ```
 
+## Rezultati validacije
+
+Na grani `main` (planirano za 0.3.0), `ERacunValidator.validiraj(xml)` vraća odabranu verziju HR CIUS
+pravila, ukupni ishod i nalaze. Svaki `Nalaz` navodi sloj (`XML`, `OMOTNICA`, `XSD`, `EN_16931`,
+`HR_CIUS` ili `NEPOZNAT`), razinu, pravilo, poruku i lokaciju.
+
+```java
+var rezultat = ERacunValidator.validiraj(xml);
+System.out.println(rezultat.verzijaHrPravila());
+System.out.println(rezultat.ishod());
+rezultat.nalazi().forEach(n -> System.out.println(n.sloj() + " " + n.pravilo() + ": " + n.poruka()));
+```
+
+Samo je `ISPRAVAN` uspješna validacija. `NEISPRAVAN` znači da ulaz ne prolazi provjeru;
+`NEPOTPUN` znači da validator nije mogao utvrditi valjanost. Takav račun ne šaljite kao validiran.
+Verzija HR pravila je null ako parsiranje ili odabir sadržaja omotnice ne uspije prije odabira pravila.
+Kod StandardBusinessDocument omotnice parser i validator traže SBDH zaglavlje i točno jedan izravni
+Invoice ili CreditNote. Ne provjeravaju sadržaj zaglavlja, metapodatke dostave ni AS4 prijenos.
+Lokalna validacija nije potvrda prihvata CIS-a ili dokaz dostave.
+
 ## B2C
 
 Cijeli primjer [FiskalizacijaRacuna](../fiskalizacija-examples/src/main/java/io/github/mmatokovic/fiskalizacija/primjeri/FiskalizacijaRacuna.java) koristi paket
