@@ -66,7 +66,8 @@ public final class B2cOdgovori {
     private static boolean ispravnaProvjera(Element zahtjev, Element odgovor) {
         var poslan = Xml.dijete(zahtjev, "Racun");
         var vracen = Xml.dijete(odgovor, "Racun");
-        if (!jednoznacno(odgovor, "Racun") || !istiPodaci(poslan, vracen, "Oib", "DatVrijeme", "ZastKod")
+        if (!jednoznacno(odgovor, "Racun") || !istiPodaci(poslan, vracen, "Oib", "DatVrijeme", "ZastKod",
+                        "NacinPlac", "OibOper", "OznSlijed")
                 || !jednoznacno(vracen, "BrRac", "IznosUkupno")
                 || !istiPodaci(Xml.dijete(poslan, "BrRac"), Xml.dijete(vracen, "BrRac"), "BrOznRac", "OznPosPr", "OznNapUr")) {
             return false;
@@ -116,7 +117,9 @@ public final class B2cOdgovori {
         }
         for (String ime : imena) {
             var vrijednost = Xml.tekst(poslan, ime);
-            if (vrijednost == null || !vrijednost.equals(Xml.tekst(vracen, ime))) {
+            var polje = Xml.dijete(vracen, ime);
+            if (vrijednost == null || polje == null || polje.getElementsByTagNameNS("*", "*").getLength() != 0
+                    || !vrijednost.equals(Xml.tekst(vracen, ime))) {
                 return false;
             }
         }

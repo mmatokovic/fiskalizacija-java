@@ -283,6 +283,38 @@ class UblParserTest {
         assertTrue(r.stavke().stream().flatMap(st -> st.klasifikacije().stream()).allMatch(k -> "CG".equals(k.identifikatorSheme())));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"", "<cbc:ChargeIndicator/>", "<cbc:ChargeIndicator>yes</cbc:ChargeIndicator>",
+            "<cbc:ChargeIndicator><cbc:ID>true</cbc:ID></cbc:ChargeIndicator>",
+            "<cbc:ChargeIndicator>true</cbc:ChargeIndicator><cbc:ChargeIndicator>false</cbc:ChargeIndicator>"})
+    void nejasanIndikatorNeSmijePromijenitiTrosakUPopust(String indikator) {
+        var xml = new String(Primjeri.eRacun("eRacun_PDV25_i_Neoporeziva_naknada_trosak.xml"), StandardCharsets.UTF_8)
+                .replace("<cbc:ChargeIndicator>true</cbc:ChargeIndicator>", indikator).getBytes(StandardCharsets.UTF_8);
+
+        assertThrows(UblException.class, () -> UblParser.racun(xml));
+        var greske = new ArrayList<String>();
+        var r = UblParser.racun(xml, greske);
+        assertTrue(greske.stream().anyMatch(g -> g.contains("ChargeIndicator")));
+        assertTrue(r.popusti().isEmpty() && r.troskovi().isEmpty());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "false"})
+    void indikatorPopusta(String vrijednost) {
+        var xml = new String(Primjeri.eRacun("eRacun_PDV25_i_Neoporeziva_naknada_trosak.xml"), StandardCharsets.UTF_8)
+                .replace(">true</cbc:ChargeIndicator>", ">" + vrijednost + "</cbc:ChargeIndicator>");
+        var r = UblParser.racun(xml.getBytes(StandardCharsets.UTF_8));
+        assertEquals(1, r.popusti().size());
+        assertTrue(r.troskovi().isEmpty());
+    }
+
+    @Test
+    void neispravanIndikatorKopijeNijeFalse() {
+        var xml = new String(Primjeri.eRacun("eRacun_PDV25.xml"), StandardCharsets.UTF_8)
+                .replaceFirst("<cbc:ID>", "<cbc:CopyIndicator>yes</cbc:CopyIndicator><cbc:ID>");
+        assertThrows(UblException.class, () -> UblParser.racun(xml.getBytes(StandardCharsets.UTF_8)));
+    }
+
     @Test
     void chargeIndicatorPrihvacaJedinicuINulu() {
         var izvorni = UblParser.racun(Primjeri.eRacun("eRacun_PDV25_i_Neoporeziva_naknada_trosak.xml"));

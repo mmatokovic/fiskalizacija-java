@@ -539,11 +539,13 @@ class B2bClientTest {
         assertTrue(r.prihvacenBezProvjerePotpisa());
     }
 
-    @Test
-    void odgovorBezIdZahtjevaJeIznimka() {
+    @ParameterizedTest
+    @ValueSource(strings = {"", "<eizv:idZahtjeva><eizv:sifra>123</eizv:sifra></eizv:idZahtjeva>"})
+    void neispravanIdZahtjevaJeIznimka(String id) {
         status = 200;
-        odgovor = potpisanOdgovor("EvidentirajNaplatuOdgovor", "<eizv:prihvacenZahtjev>true</eizv:prihvacenZahtjev>")
-                .replace("<eizv:idZahtjeva>" + ID_ZAHTJEVA + "</eizv:idZahtjeva>", "");
+        String ime = "EvidentirajNaplatuOdgovor";
+        odgovor = potpisi(odgovor(ime, "<eizv:prihvacenZahtjev>true</eizv:prihvacenZahtjev>")
+                .replace("<eizv:idZahtjeva>" + ID_ZAHTJEVA + "</eizv:idZahtjeva>", id), ime);
 
         var e = assertThrows(FiskalizacijaException.class, () -> client().evidentirajNaplatu(naplata()));
 
@@ -565,6 +567,7 @@ class B2bClientTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"", "<eizv:prihvacenZahtjev/>", "<eizv:prihvacenZahtjev>da</eizv:prihvacenZahtjev>",
+            "<eizv:prihvacenZahtjev><eizv:sifra>true</eizv:sifra></eizv:prihvacenZahtjev>",
             "<eizv:prihvacenZahtjev>true</eizv:prihvacenZahtjev><eizv:prihvacenZahtjev>false</eizv:prihvacenZahtjev>"})
     void neispravanPrihvatNijePoslovnoOdbijanje(String prihvacen) {
         status = 200;

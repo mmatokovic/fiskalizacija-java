@@ -325,11 +325,11 @@ public final class B2bClient implements AutoCloseable {
 
     private static Odgovor odgovor(Element odgovorElement) {
         var o = jedini(odgovorElement, "Odgovor");
-        String id = jedini(o, "idZahtjeva").getTextContent().trim();
+        String id = obvezanTekst(o, "idZahtjeva");
         if (id.isEmpty()) {
             throw new IllegalArgumentException("Prazan idZahtjeva");
         }
-        boolean prihvacen = switch (jedini(o, "prihvacenZahtjev").getTextContent().trim()) {
+        boolean prihvacen = switch (obvezanTekst(o, "prihvacenZahtjev")) {
             case "true", "1" -> true;
             case "false", "0" -> false;
             default -> throw new IllegalArgumentException("Neispravan prihvacenZahtjev");
@@ -348,6 +348,10 @@ public final class B2bClient implements AutoCloseable {
         if (Xml.dijete(roditelj, ime) == null) {
             return null;
         }
+        return obvezanTekst(roditelj, ime);
+    }
+
+    private static String obvezanTekst(Element roditelj, String ime) {
         var el = jedini(roditelj, ime);
         if (el.getElementsByTagNameNS("*", "*").getLength() != 0) {
             throw new IllegalArgumentException("Neispravan " + ime);

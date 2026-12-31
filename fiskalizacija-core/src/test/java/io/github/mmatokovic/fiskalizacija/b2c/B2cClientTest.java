@@ -162,6 +162,7 @@ class B2cClientTest {
             assertThat(rv.httpStatus()).isEqualTo(500);
             assertThat(rv.greske()).extracting(Greska::sifra).containsExactly("s002");
             assertThat(rv.radnoVrijeme()).isNull();
+            assertThat(rv.prihvacen()).isFalse();
             assertThat(rv.prihvacenBezProvjerePotpisa()).isFalse();
         }
     }
@@ -232,6 +233,12 @@ class B2cClientTest {
         try (var c = client()) {
             for (var neispravan : List.of(
                     xml.replaceFirst("(?s)<tns:Racun>.*?</tns:Racun>", ""),
+                    xml.replace("<tns:NacinPlac>G</tns:NacinPlac>", ""),
+                    xml.replace("<tns:OibOper>12345678903<", "<tns:OibOper>11111111119<"),
+                    xml.replaceFirst("<tns:OznSlijed>.*?</tns:OznSlijed>", ""),
+                    xml.replace("<tns:NacinPlac>G<", "<tns:NacinPlac>K<"),
+                    xml.replace("</tns:NacinPlac>", "</tns:NacinPlac><tns:NacinPlac>G</tns:NacinPlac>"),
+                    xml.replace(">G</tns:NacinPlac>", "><tns:Kod>G</tns:Kod></tns:NacinPlac>"),
                     xml.replace("<tns:BrOznRac>1<", "<tns:BrOznRac>999<"),
                     xml.replace("<tns:IznosUkupno>12.50<", "<tns:IznosUkupno>99.50<"),
                     xml.replace("</tns:Oib>", "</tns:Oib><tns:Oib>12345678903</tns:Oib>"),

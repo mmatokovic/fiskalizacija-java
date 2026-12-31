@@ -23,6 +23,10 @@ between minor versions.
 - Update PHIVE rules to 5.1.4 and PHIVE to 13.0.3; HR CIUS validation still selects 1.0.4.
 
 ### Fixed
+- Reject nested B2B request IDs and acceptance flags, and invalid or ambiguous UBL charge and copy indicators.
+- Check the payment method, operator OIB and numbering sequence in echoed B2C invoices.
+- Require business success in the live B2C invoice check and working-hours tests. Document the revocation
+  of the public FISKAL 102 sample used for offline signing.
 - Preserve B2C service errors such as `s002` without an echoed invoice or premises. Successful responses still
   require the original business identifiers.
 - Expose B2B authorisation service errors such as `S003` through `OvlastenjaFiskalizacije.greska()`.

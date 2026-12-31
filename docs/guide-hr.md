@@ -142,6 +142,9 @@ rezultat sa servisnom greškom. Poziv `ovlasteniOibi()` tada ili kod nepotvrđen
 `IllegalStateException`. Metodu `ovlasteniOibiBezProvjerePotpisa()` koristite samo za dijagnostiku.
 Odgovor koji istodobno sadrži odbijanje i popis OIB-a uzrokuje `FiskalizacijaException`.
 
+Na grani `main` polja `idZahtjeva` i `prihvacenZahtjev` u B2B odgovoru smiju sadržavati samo tekst.
+Ugniježđeni element uzrokuje `FiskalizacijaException` čak i ako je potpis odgovora ispravan.
+
 ```java
 var rezultat = client.ovlastenjaFiskalizacije();
 if (rezultat.potpisOdgovora() != PotpisOdgovora.ISPRAVAN) {
@@ -158,6 +161,10 @@ if (rezultat.potpisOdgovora() != PotpisOdgovora.ISPRAVAN) {
 Na grani `main` strogo čitanje odbija ponovljena jednoznačna polja poput broja računa, datuma izdavanja,
 vrste dokumenta, izdavatelja i primatelja. Tolerantno čitanje bilježi grešku i za spornu vrijednost vraća
 null. Ispravite izvor prije pripreme zahtjeva. Popisi poput stavki računa i dalje su podržani.
+
+Svaki `cac:AllowanceCharge` na razini dokumenta mora imati točno jedan `cbc:ChargeIndicator`. On i neobvezni
+`cbc:CopyIndicator` prihvaćaju samo `true`, `false`, `1` ili `0`. Tolerantno čitanje prijavljuje neispravne
+indikatore, preskače popuste i troškove nepoznate vrste te za neispravnu oznaku kopije vraća `false`.
 
 Parser zahtijeva točno jedan ukupni PDV (BT-110) u valuti računa. Valjan EndpointID ne može zamijeniti neispravan OIB u polju CompanyID.
 
@@ -255,7 +262,8 @@ Prije uporabe izvornih grešaka provjerite `potpisOdgovora()`. Potpisani `s002` 
 Nepotvrđeni odgovor daje `NEPOTVRDEN`. Rezultat `vXXX` bez računa ostaje neispravan.
 
 Na grani `main` obje metode TEST provjere traže da se vraćeni `Racun` podudara s poslanim po OIB-u,
-vremenu izdavanja, svim trima dijelovima broja računa, ukupnom iznosu i ZKI-ju. Pozitivni v100 traži i
+vremenu izdavanja, svim trima dijelovima broja računa, ukupnom iznosu, ZKI-ju, načinu plaćanja,
+OIB-u operatera i oznaci slijednosti. Pozitivni v100 traži i
 isti ID poruke. Svaki zapis mora sadržavati jednu šifru i poruku u prostoru imena f73. Uz šifre sXXX
 iz sheme servis koristi i vXXX.
 
@@ -321,6 +329,12 @@ Uz `Okruzenje.TEST` klijent poziva testne SOAP servise. Porezna uz njih nudi i d
   eRačuna, fiskalizaciju i MPS. Pristup se dodjeljuje kroz ePoreznu.
 
 ### Javni Finin DEMO primjer
+
+**Samo za lokalne testove.** Fina je 31. prosinca 2026. u 13:03:55 CET opozvala FISKAL 102
+(serijski broj `14196F056809DFA2EA484C8000F5AB6E`). [Potpisana lista opoziva](https://www.fina.hr/finadigicert/certifikati-za-testiranje-i-demonstraciju/liste-opozvanih-demo-certifikata) i OCSP navode `keyCompromise`.
+Taj certifikat nemojte koristiti za CIS TEST. Lokalno potpisivanje ne provjerava opoziv.
+B2C integracijski test provjere računa traži potvrđen potpis i samo šifru `v100`. Test dohvata radnog
+vremena traži prihvat. Potpisani `s002` ruši oba testa.
 
 Preuzmite [RSA 3072 DEMO primjer za fiskalizaciju](https://info.fina.hr/poslovni-digitalni-certifikati/poslovni-certifikati-za-fiskalizaciju/izdavanje-demo-aplikacijskog-certifikata-za-fiskalizaciju-s-duljinom-kljuca-rsa-3k) od Fine i upotrijebite lozinku navedenu na toj stranici.
 Datoteku `.p12` čuvajte izvan repozitorija. Primjer služi za lokalnu provjeru učitavanja certifikata i potpisivanja

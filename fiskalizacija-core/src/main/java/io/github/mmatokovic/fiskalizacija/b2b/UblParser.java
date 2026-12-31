@@ -96,12 +96,22 @@ public final class UblParser {
         var prijenosi = prijenosiSredstava(c, root);
         var ukupno = ukupanIznos(c, root);
         var raspodjela = raspodjelaPdv(c, root);
-        var popusti = popusti(c, root);
-        var troskovi = troskovi(c, root);
+        var popusti = new ArrayList<DokumentPopust>();
+        var troskovi = new ArrayList<DokumentTrosak>();
+        for (var n : c.cvorovi(root, "cac:AllowanceCharge")) {
+            Boolean trosak = c.indikator(n, "cbc:ChargeIndicator", "ChargeIndicator");
+            if (trosak == null) {
+                continue;
+            }
+            if (trosak) {
+                troskovi.add(trosak(c, n));
+            } else {
+                popusti.add(popust(c, n));
+            }
+        }
         String vrstaDokumenta = c.obvezanTekst(root, invoice ? "cbc:InvoiceTypeCode" : "cbc:CreditNoteTypeCode", "BT-3 vrsta dokumenta");
         var stavke = stavke(c, root, invoice, vrstaDokumenta);
 
-        String kopija = c.tekst(root, "cbc:CopyIndicator");
         return new Racun(
                 c.obvezanTekst(root, "cbc:ID", "BT-1 broj računa"),
                 c.datum(root, "cbc:IssueDate", "BT-2 datum izdavanja", true),
@@ -121,7 +131,7 @@ public final class UblParser {
                 popusti,
                 troskovi,
                 stavke,
-                "true".equals(kopija) || "1".equals(kopija));
+                Boolean.TRUE.equals(c.indikator(root, "cbc:CopyIndicator", null)));
     }
 
     /**
@@ -266,27 +276,23 @@ public final class UblParser {
         return null;
     }
 
-    private static List<DokumentPopust> popusti(Citac c, Element root) {
-        return c.cvorovi(root, "cac:AllowanceCharge[normalize-space(cbc:ChargeIndicator)='false' or normalize-space(cbc:ChargeIndicator)='0']").stream()
-                .map(n -> new DokumentPopust(
-                        c.iznos(n, "cbc:Amount", "BT-92 iznos popusta", true),
-                        c.obvezanTekst(n, "cac:TaxCategory/cbc:ID", "BT-95 kategorija PDV-a popusta"),
-                        c.broj(n, "cac:TaxCategory/cbc:Percent", "BT-96", false),
-                        c.tekst(n, "cbc:AllowanceChargeReason"),
-                        c.tekst(n, "cbc:AllowanceChargeReasonCode")))
-                .toList();
+    private static DokumentTrosak trosak(Citac c, Node n) {
+        return new DokumentTrosak(
+                c.iznos(n, "cbc:Amount", "BT-99 iznos troška", true),
+                c.obvezanTekst(n, "cac:TaxCategory/cbc:ID", "BT-102 kategorija PDV-a troška"),
+                c.tekst(n, "cac:TaxCategory/cbc:Name"),
+                c.broj(n, "cac:TaxCategory/cbc:Percent", "BT-103", false),
+                c.tekst(n, "cac:TaxCategory/cbc:TaxExemptionReason"),
+                c.tekst(n, "cac:TaxCategory/cbc:TaxExemptionReasonCode"));
     }
 
-    private static List<DokumentTrosak> troskovi(Citac c, Element root) {
-        return c.cvorovi(root, "cac:AllowanceCharge[normalize-space(cbc:ChargeIndicator)='true' or normalize-space(cbc:ChargeIndicator)='1']").stream()
-                .map(n -> new DokumentTrosak(
-                        c.iznos(n, "cbc:Amount", "BT-99 iznos troška", true),
-                        c.obvezanTekst(n, "cac:TaxCategory/cbc:ID", "BT-102 kategorija PDV-a troška"),
-                        c.tekst(n, "cac:TaxCategory/cbc:Name"),
-                        c.broj(n, "cac:TaxCategory/cbc:Percent", "BT-103", false),
-                        c.tekst(n, "cac:TaxCategory/cbc:TaxExemptionReason"),
-                        c.tekst(n, "cac:TaxCategory/cbc:TaxExemptionReasonCode")))
-                .toList();
+    private static DokumentPopust popust(Citac c, Node n) {
+        return new DokumentPopust(
+                c.iznos(n, "cbc:Amount", "BT-92 iznos popusta", true),
+                c.obvezanTekst(n, "cac:TaxCategory/cbc:ID", "BT-95 kategorija PDV-a popusta"),
+                c.broj(n, "cac:TaxCategory/cbc:Percent", "BT-96", false),
+                c.tekst(n, "cbc:AllowanceChargeReason"),
+                c.tekst(n, "cbc:AllowanceChargeReasonCode"));
     }
 
     private static List<Stavka> stavke(Citac c, Element root, boolean invoice, String vrstaDokumenta) {
@@ -385,6 +391,21 @@ public final class UblParser {
             } catch (XPathExpressionException e) {
                 throw new IllegalStateException(putanja, e);
             }
+        }
+
+        Boolean indikator(Node ctx, String putanja, String opis) {
+            var n = (Element) cvor(ctx, putanja, opis);
+            if (n == null) {
+                return null;
+            }
+            if (n.getElementsByTagNameNS("*", "*").getLength() == 0) {
+                switch (n.getTextContent().trim()) {
+                    case "true", "1" -> { return true; }
+                    case "false", "0" -> { return false; }
+                }
+            }
+            greske.add("Neispravan " + putanja);
+            return null;
         }
 
         String tekst(Node ctx, String putanja) {

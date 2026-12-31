@@ -62,7 +62,9 @@ class B2cTestnoOkruzenjeIT {
     void provjeraRacuna() {
         assumeTrue(oznPosPr != null, "FISK_OZN_POS_PR nije postavljen");
 
-        assertThat(client.provjera(racun()).potpisOdgovora()).isEqualTo(PotpisOdgovora.ISPRAVAN);
+        var rezultat = client.provjeriRacun(racun());
+        assertThat(rezultat.odgovor().potpisOdgovora()).isEqualTo(PotpisOdgovora.ISPRAVAN);
+        assertThat(rezultat.ishod()).isEqualTo(RezultatProvjere.Ishod.ISPRAVAN);
     }
 
     @Test
@@ -71,7 +73,8 @@ class B2cTestnoOkruzenjeIT {
 
         var r = client.dohvatiRadnoVrijeme(oib, oznPosPr, VrstaRadnogVremena.SVE, oib);
 
-        assertThat(r.potpisOdgovora()).as(r::soapOdgovor).isEqualTo(PotpisOdgovora.ISPRAVAN);
+        assertThat(r.potpisOdgovora()).isEqualTo(PotpisOdgovora.ISPRAVAN);
+        assertThat(r.prihvacen()).isTrue();
     }
 
     private static Racun racun() {

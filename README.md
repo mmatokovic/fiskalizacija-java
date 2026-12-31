@@ -119,7 +119,8 @@ verified, check the status before resending.
 
 The offline tests cover official examples and signing with [Fina’s public DEMO certificate](https://info.fina.hr/poslovni-digitalni-certifikati/poslovni-certifikati-za-fiskalizaciju/izdavanje-demo-aplikacijskog-certifikata-za-fiskalizaciju-s-duljinom-kljuca-rsa-3k).
 The [TEST checks](docs/guide.md#testing) cover connectivity and signed responses, including certificate
-errors. CIS TEST rejected the public DEMO sample on a repeat run. Use an authorised test certificate for live work.
+errors. Fina revoked the [FISKAL 102 sample used in those checks](docs/guide.md#finas-public-demo-sample)
+on 31 December 2026. Keep it offline. Use a valid, authorised test certificate for live work.
 Full testing with a business certificate is optional for 1.0.0.
 
 ## Spring Boot

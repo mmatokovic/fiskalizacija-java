@@ -135,6 +135,9 @@ result with a service error. Calling `ovlasteniOibi()` on that result or an unve
 `IllegalStateException`. Use `ovlasteniOibiBezProvjerePotpisa()` for diagnostics only. A response mixing a
 service rejection and an OIB list raises `FiskalizacijaException`.
 
+On `main`, B2B responses must use plain text for `idZahtjeva` and `prihvacenZahtjev`.
+A nested element raises `FiskalizacijaException` even if the response signature verifies.
+
 ```java
 var rezultat = client.ovlastenjaFiskalizacije();
 if (rezultat.potpisOdgovora() != PotpisOdgovora.ISPRAVAN) {
@@ -151,6 +154,10 @@ if (rezultat.potpisOdgovora() != PotpisOdgovora.ISPRAVAN) {
 On `main`, strict reading rejects repeated single-value fields such as the invoice number, issue date,
 document type, supplier and customer. Tolerant reading records the ambiguity and leaves the affected value
 null. Correct the source before preparing a request. Legitimate lists such as invoice lines remain supported.
+
+Each document-level `cac:AllowanceCharge` requires exactly one `cbc:ChargeIndicator`. It and the optional
+`cbc:CopyIndicator` accept only `true`, `false`, `1` or `0`. Tolerant reading reports invalid indicators,
+skips unclassifiable allowances or charges and defaults an invalid copy flag to `false`.
 
 The parser requires exactly one VAT total (BT-110) in the invoice currency. A valid endpoint ID cannot override an invalid Croatian OIB in CompanyID.
 
@@ -249,7 +256,8 @@ Check `potpisOdgovora()` before using raw errors. A signed `s002` gives `Rezulta
 An unverified response gives `NEPOTVRDEN`. A `vXXX` result without the invoice remains invalid.
 
 On `main`, both TEST check methods require the returned `Racun` to match the submitted OIB, issue time,
-all three parts of the invoice number, total and ZKI. A positive v100 also requires a matching message ID.
+all three parts of the invoice number, total, ZKI, payment method, operator OIB and numbering sequence.
+A positive v100 also requires a matching message ID.
 Each result must have one code and message in the f73 namespace. The service uses vXXX in addition to
 the sXXX codes defined in the schema.
 
@@ -315,6 +323,12 @@ With `Okruzenje.TEST` the client calls the test SOAP services. Porezna also runs
   exchange, fiscalization and MPS. Access is granted through ePorezna.
 
 ### Fina's public DEMO sample
+
+**Offline only.** Fina revoked FISKAL 102 (serial `14196F056809DFA2EA484C8000F5AB6E`) on 31 December 2026
+at 13:03:55 CET. The [signed CRL](https://www.fina.hr/finadigicert/certifikati-za-testiranje-i-demonstraciju/liste-opozvanih-demo-certifikata) and OCSP both report `keyCompromise`.
+Do not use this serial for CIS TEST. Local signing does not check revocation.
+The live B2C invoice check requires a verified signature and an isolated `v100`. The working-hours test
+requires acceptance. A signed `s002` fails both tests.
 
 Download the [RSA 3072 fiscalization DEMO sample](https://info.fina.hr/poslovni-digitalni-certifikati/poslovni-certifikati-za-fiskalizaciju/izdavanje-demo-aplikacijskog-certifikata-za-fiskalizaciju-s-duljinom-kljuca-rsa-3k) from Fina and use the password shown there. Keep the
 `.p12` outside the repository. This sample can exercise certificate loading and request signing locally. Run the
