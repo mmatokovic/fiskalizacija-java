@@ -51,7 +51,11 @@ boundary and historical documents. Check the Java 21 and 25 builds and the Java 
 
 ### 1.0.0
 
-CI compares public JVM descriptors against 0.2.0 and runs the README consumer on both versions.
+CI runs japicmp against 0.2.0 for all three published modules on JDK 21. It fails on binary
+incompatibilities outside the internal packages. Run `python3 .github/scripts/check_api.py` after
+`./mvnw clean verify`. The README consumer runs against 0.2.0, then against the new core JAR
+without recompilation, then after recompilation. This tests a consumer upgrade on the same JDK.
+The move from Java 17 to Java 21 is still a platform requirement.
 Update the baseline in `.github/scripts/check_api.py` after release. Review source compatibility separately,
 especially record patterns, reflection and serialisation.
 
@@ -59,7 +63,6 @@ The weekly check follows B2B schemas and specifications plus the first matching 
 and certificate links on the official pages. The B2C files were checked on 31 December 2026.
 On rotation verify the new chain, intended role, subject and validity dates. Update public test fixtures
 and hashes after review. Keep historical signer evidence for archived responses.
-
 
 Review the public API and compatibility, run the full build and rehearse the release. Cover B2B and B2C
 with official examples, XSD validation, Fina’s public DEMO signing tests and mock service tests for
