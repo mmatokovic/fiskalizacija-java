@@ -119,6 +119,10 @@ Racun racun = UblParser.racun(xml, greske);
 
 ## Rezultati validacije
 
+SDK trenutačno koristi HR CIUS 1.0.4. Za izdanje 0.3.0 čekamo da PHIVE objavi pravila 1.0.5.
+Zatim ćemo testovima potvrditi da se na račune i odobrenja izdane do 31. prosinca 2026. primjenjuje
+verzija 1.0.4, a od 1. siječnja 2027. verzija 1.0.5.
+
 Na grani `main` (planirano za 0.3.0), `ERacunValidator.validiraj(xml)` vraća odabranu verziju HR CIUS
 pravila, ukupni ishod i nalaze. XSD sloj provjerava UBL 2.1 i hrvatsku ekstenziju HRFISK20Data. Svaki `Nalaz` navodi sloj (`XML`, `OMOTNICA`, `XSD`, `EN_16931`,
 `HR_CIUS` ili `NEPOZNAT`), razinu, pravilo, poruku i lokaciju.
@@ -190,6 +194,13 @@ Adresu (`adresa`) i vrijeme čekanja (`timeout`, zadano `30s`) postavite zasebno
 - Vlastiti bean `B2bClient` ili `B2cClient` zamjenjuje odgovarajući automatski konfigurirani klijent.
 
 ## Testiranje
+
+Na testnom okruženju 31. prosinca 2026. B2C `echo` vratio je poslani tekst. Uz javni Finin DEMO primjer
+B2B `ovlastenjaFiskalizacije()` bez OIB-a i B2C `provjera` vratili su HTTP 200 s ispravnim potpisima
+odgovora. B2C `provjera` vratila je šifru `v100`. Tim provjerama nismo evidentirali račune.
+
+Za izdanje 1.0.0 nije obvezno testirati sve operacije s ovlaštenim poslovnim certifikatom. Ako pokrenete
+testove prema Poreznoj u nastavku, podijelite samo anonimizirane rezultate.
 
 Uz `Okruzenje.TEST` klijent poziva testne SOAP servise. Porezna uz njih nudi i dva web portala:
 

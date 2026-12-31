@@ -112,6 +112,10 @@ Racun racun = UblParser.racun(xml, greske);
 
 ## Validation results
 
+The SDK currently uses HR CIUS 1.0.4. Release 0.3.0 will wait for PHIVE to publish 1.0.5 and for
+tests to confirm that invoices and credit notes issued before 1 January 2027 still use 1.0.4,
+while those issued on or after that date use 1.0.5.
+
 On `main` (planned for 0.3.0), `ERacunValidator.validiraj(xml)` returns the selected HR CIUS version,
 overall outcome and findings. The XSD layer validates both UBL 2.1 and the Croatian HRFISK20Data extension. Each `Nalaz` identifies its layer (`XML`, `OMOTNICA`, `XSD`, `EN_16931`,
 `HR_CIUS` or `NEPOZNAT`), severity, rule, message and location.
@@ -184,6 +188,13 @@ Set `adresa` and `timeout` (default `30s`) independently under `b2b` and `b2c`.
 - A `B2bClient` or `B2cClient` bean overrides the corresponding auto-configured client.
 
 ## Testing
+
+On 31 December 2026, B2C `echo` returned the requested text. With Fina’s public DEMO sample,
+B2B `ovlastenjaFiskalizacije()` without an OIB and B2C `provjera` both returned HTTP 200 with verified
+response signatures. The latter returned `v100`. These checks did not register any invoices.
+
+Full testing with an authorised business certificate is optional for 1.0.0. If you run the live tests
+below, share only redacted results.
 
 With `Okruzenje.TEST` the client calls the test SOAP services. Porezna also runs two web portals:
 

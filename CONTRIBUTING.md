@@ -42,14 +42,23 @@ The library follows the official sources, which are the documentation for its de
 
 ## Release readiness
 
-For 0.3.0, verify the released HR CIUS 1.0.5 rules, date-boundary regressions for Invoice and
-CreditNote, historical 1.0.4 validation, Java 21/25 build and the Java 21 breaking-change notice.
-Do not claim 1.0.5 support until the integrated version is published and tested.
+### 0.3.0
 
-Before 1.0.0, complete the above and confirm the documented B2B and B2C operations against the official
-TEST services using an authorised certificate and OIB. Retain redacted evidence of accepted, signature-verified
-responses and rejected-request cases. Review the public API and compatibility, run the full build and the
-release rehearsal, and resolve or document remaining integration limitations before tagging.
+Wait for a published `phive-rules-eracun` release with HR CIUS 1.0.5. Keep PHIVE as the source of
+HR CIUS rules. Before tagging, integrate the release and verify that Invoice and CreditNote select
+1.0.4 through 31 December 2026 and 1.0.5 from 1 January 2027 by issue date. Test both sides of the
+boundary and historical documents. Check the Java 21 and 25 builds and the Java 21 migration notice.
+
+### 1.0.0
+
+Review the public API and compatibility, run the full build and rehearse the release. Cover B2B and B2C
+with official examples, XSD validation, Fina’s public DEMO signing tests and mock service tests for
+acceptance, rejection and invalid signatures. Verify the signatures of responses from available TEST
+operations and document which calls were exercised and which limitations remain.
+
+Testing all operations with an authorised business certificate is optional. Contributors with access
+to the TEST environment can share redacted results. Maintainers need no business certificate to release 1.0.0.
+
 AS4 exchange is not a prerequisite for a stable fiscalization SDK. If added, isolate it in an optional module
 with its own AMS/MPS discovery, SBDH, certificate/trust and AS4 transport tests, following the
 [official technical standards](https://porezna.gov.hr/fiskalizacija/bezgotovinski-racuni/eracun).

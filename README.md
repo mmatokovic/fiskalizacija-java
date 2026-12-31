@@ -32,6 +32,9 @@ Before 1.0.0, minor releases may change the public API. The installation snippet
 > code is valid on the invoice date. For invoices from 1 January 2027, review your mappings and apply the
 > [updated official rules](https://porezna.gov.hr/fiskalizacija/bezgotovinski-racuni/eracun).
 
+Release 0.3.0 will wait for PHIVE to publish HR CIUS 1.0.5 support and for the SDK to pass
+[issue-date regression tests](CONTRIBUTING.md#release-readiness).
+
 ## Installation
 
 Choose the module you need. Both the validator and the Spring Boot starter bring in the core client.
@@ -100,7 +103,8 @@ The SDK checks the response signature. If the response reports acceptance but th
 verified, check the status before resending.
 
 The offline tests cover official examples and signing with [Fina’s public DEMO certificate](https://info.fina.hr/poslovni-digitalni-certifikati/poslovni-certifikati-za-fiskalizaciju/izdavanje-demo-aplikacijskog-certifikata-za-fiskalizaciju-s-duljinom-kljuca-rsa-3k).
-End-to-end testing against Porezna’s test services is still pending. See [test setup](docs/guide.md#testing).
+The [TEST checks](docs/guide.md#testing) covered B2C echo, invoice validation and a B2B authorisation query.
+Full testing with a business certificate is optional for 1.0.0.
 
 ## Spring Boot
 
