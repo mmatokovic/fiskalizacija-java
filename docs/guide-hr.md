@@ -183,6 +183,20 @@ Lokalna validacija nije potvrda prihvata CIS-a ili dokaz dostave.
 
 ## B2C
 
+Na grani `main` za TEST provjeru koristite zaseban rezultat. Dostupna je i postojeća metoda `provjera`.
+Svaka šalje jedan zahtjev. Pozovite samo jednu. Ishod `GRESKE` uključuje i greške servisa pa provjerite šifre.
+
+```java
+var provjera = client.provjeriRacun(racun);
+switch (provjera.ishod()) {
+    case ISPRAVAN -> System.out.println("v100");
+    case GRESKE -> provjera.greske().forEach(g -> System.err.println(g.sifra()));
+    case NEPOTVRDEN -> System.err.println(provjera.odgovor().potpisOdgovora());
+}
+```
+
+`odgovor()` čuva sve izvorne šifre. `greske()` izostavlja v100 i baca iznimku ako potpis nije potvrđen.
+
 `echo` provjerava dostupnost. U TEST-u `client.provjera(racun).provjeraIspravna()` traži potvrđen potpis
 i samo v100. Tada je `prihvacen()` i dalje false. Za evidentiranje treba potvrđen odgovor s valjanim JIR-om.
 Pri ponovnom slanju sačuvajte izvorni ZKI, osobito nakon zamjene ključa. Kod mješovite grupe provjerite
@@ -226,13 +240,22 @@ try (var client = B2cClient.builder(Okruzenje.TEST, potpisivac).build()) {
 | `napojnica` | prijavljuje napojnicu uz fiskalizirani račun, najkasnije dva dana nakon izdavanja |
 | `prijaviRadnoVrijeme`, `obrisiRadnoVrijeme`, `dohvatiRadnoVrijeme` | radno vrijeme poslovnog prostora |
 | `prijaviRadnoVrijemeZaPoslovnice` | radno vrijeme za do 100 poslovnih prostora, s ishodom za svaki u `poslovnice()` |
-| `provjera` | provjerava račun bez evidentiranja; samo testno okruženje |
+| `provjeriRacun`, `provjera` | provjerava račun bez evidentiranja; samo testno okruženje |
 | `echo` | provjerava je li servis dostupan |
 
 ## Spring Boot
 
-B2C zahtijeva RSA. B2B podržava RSA ili EC. `izP12` traži jedan privatni ključ. Kod više ključeva odaberite
-alias preko `KeyStore` i predajte ključ i certifikat konstruktoru `Potpisivac`. Za samo jedan klijent ili
+B2C zahtijeva RSA. B2B podržava RSA ili EC. Bez aliasa `izP12` traži točno jedan privatni ključ.
+Na grani `main` definirajte bean `Potpisivac` sa željenim unosom. Lozinka spremnika i ključa mora biti ista.
+
+```java
+var potpisivac = Potpisivac.izP12(p12, lozinka, "fiskalizacija");
+```
+
+Za `p12` predajte `Path` ili `InputStream`. Predani tok zatvorite sami. Nepostojeći ili prazan alias i unos
+bez privatnog ključa uzrokuju `IllegalArgumentException`. SDK neće odabrati drugi ključ.
+
+Za samo jedan klijent ili
 različite ključeve izostavite `fiskalizacija.okruzenje` i sami definirajte željene klijente kao beanove.
 Spring ih zatvara pri gašenju. Nakon zamjene ključa izradite nove klijente i pričekajte dovršetak poziva prije zatvaranja starih.
 
@@ -312,13 +335,47 @@ Iz korijena repozitorija pokrenite validator u zasebnom JVM-u.
 ./mvnw -pl fiskalizacija-examples exec:exec
 ```
 
-## Otvorena pitanja
+## Matrica operacija
 
-| Operacije | Lokalna provjera | CIS TEST 31. 12. 2026. | Produkcija |
-|---|---|---|---|
-| B2C echo i provjera | simulirani servis | echo i potpisani v100 | bez poziva |
-| B2B ovlaštenja bez OIB-a | službeni primjer i simulirani servis | potvrđen potpis | bez poziva |
-| Ostali poslovni pozivi | simulirani servis | nepotvrđeno | bez poziva |
+Lokalne provjere koriste simulirani servis. Stupac primjera navodi službene materijale u tim testovima.
+Stupac TEST prikazuje pozive od 31. prosinca 2026. Oznaka ✓ znači potvrđen potpis odgovora.
+Crtica znači da provjera nije potvrđena. Nije bilo poziva produkciji.
+
+| API | Operacija | Službeni primjer | Simulirani servis | CIS TEST |
+|---|---|---|---|---|
+| B2B | `evidentirajERacun` | UBL | da | — |
+| B2B | `evidentirajIsporukuZaKojuNijeIzdanERacun` | UBL | da | — |
+| B2B | `evidentirajNaplatu` | odbijanje | da | — |
+| B2B | `evidentirajOdbijanje` | — | da | — |
+| B2B | `ovlastenjaFiskalizacije(oib)` | odgovor | da | — |
+| B2B | `ovlastenjaFiskalizacije()` | odgovor | da | 200 ✓ |
+| B2C | `echo` | — | da | echo |
+| B2C | `provjeriRacun / provjera` | prilagođeni XML | da | 200 ✓ v100 |
+| B2C | `racun` | zahtjev i odgovor | da | — |
+| B2C | `promijeniNacPlac` | — | da | — |
+| B2C | `promijeniPodatkeRacuna` | — | da | — |
+| B2C | `napojnica` | — | da | — |
+| B2C | `prijaviRadnoVrijeme` | zahtjev | da | — |
+| B2C | `obrisiRadnoVrijeme` | — | da | — |
+| B2C | `dohvatiRadnoVrijeme` | odgovor | da | — |
+| B2C | `prijaviRadnoVrijemeZaPoslovnice` | odgovor | da | — |
+
+Stvarna provjera v100 izvedena je metodom `provjera`. Nova metoda poziva tu istu metodu.
+
+## Rješavanje problema
+
+| Simptom | Postupak |
+|---|---|
+| PKCS#12 se ne učitava | Provjerite lozinku i alias privatnog ključa lokalno. Pokrenite `keytool -list -keystore file.p12 -storetype PKCS12` i upišite lozinku na upit. |
+| TLS veza ne uspijeva | Provjerite adresu, naziv poslužitelja, sat, lanac povjerenja i proxy. Poslužiteljski TLS certifikat razlikuje se od potpisnika XML-a. |
+| `NEPOUZDAN_CERTIFIKAT` | Provjerite okruženje, CN i OIB potpisnika, valjanost i posrednike. Utvrdite ishod prije ponovnog slanja. Ostavite provjeru potpisnika uključenu. |
+| `NEDOSTAJE` ili `NEISPRAVAN` | Sigurno spremite izvorni XML. Provjerite mijenja li ga posrednik. Ne ispisujte JIR dok ne utvrdite ishod. |
+| Istek vremena ili `httpStatus() == 0` | Dostava je možda uspjela. Sačuvajte izvorne identifikatore i ZKI. Provjerite evidenciju prije ponovnog slanja. |
+| SOAP Fault ili neispravan odgovor | Obradite `FiskalizacijaException`. Sigurno spremite status i izvorni odgovor. Podršci šaljite samo anonimizirane podatke. |
+| HTTP 500 i S001 na B2B `?wsdl` | GET je vratio potpisanu grešku servisa. Koristite dokumentiranu adresu za SOAP POST. Iz tog GET-a ne može se utvrditi greška potpisivanja. |
+| Mješovit ishod poslovnica | Provjerite potpis i povežite `poslovnice()` prema `oznPosPr`. Provjerite ishode koji nedostaju. Nakon ispravka ponovite samo potvrđeno neuspjele prijave. |
+
+## Otvorena pitanja
 
 1. Adresa Fiskalizacije 2.0: `https://cistest.apis-it.hr:8509/FiskalizacijaServiceEprod` (test) i
    `https://cis.porezna-uprava.hr:8509/FiskalizacijaService` (produkcija), ista za eFiskalizaciju i eIzvještavanje

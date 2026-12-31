@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.security.KeyStore;
+import java.security.KeyStoreException;
 import java.security.PrivateKey;
 import java.security.cert.X509Certificate;
 import java.util.Collections;
@@ -41,8 +42,17 @@ public final class Potpisivac {
      * @throws IllegalArgumentException ako se datoteka ne može pročitati ili ne sadrži točno jedan privatni ključ
      */
     public static Potpisivac izP12(Path datoteka, char[] lozinka) {
+        return ucitaj(datoteka, lozinka, null);
+    }
+
+    /** Odabire privatni ključ po aliasu. Lozinka mora vrijediti za datoteku i odabrani ključ. */
+    public static Potpisivac izP12(Path datoteka, char[] lozinka, String alias) {
+        return ucitaj(datoteka, lozinka, Objects.requireNonNull(alias, "alias"));
+    }
+
+    private static Potpisivac ucitaj(Path datoteka, char[] lozinka, String alias) {
         try (var in = Files.newInputStream(datoteka)) {
-            return izP12(in, lozinka);
+            return ucitaj(in, lozinka, alias);
         } catch (IOException e) {
             throw new IllegalArgumentException("Ne mogu pročitati " + datoteka, e);
         }
@@ -57,26 +67,42 @@ public final class Potpisivac {
      * @throws IllegalArgumentException ako sadržaj nije ispravan PKCS#12 ili ne sadrži točno jedan privatni ključ
      */
     public static Potpisivac izP12(InputStream in, char[] lozinka) {
+        return ucitaj(in, lozinka, null);
+    }
+
+    /** Odabire privatni ključ po aliasu. Tok zatvara pozivatelj. */
+    public static Potpisivac izP12(InputStream in, char[] lozinka, String alias) {
+        return ucitaj(in, lozinka, Objects.requireNonNull(alias, "alias"));
+    }
+
+    private static Potpisivac ucitaj(InputStream in, char[] lozinka, String alias) {
         try {
             var ks = KeyStore.getInstance("PKCS12");
             ks.load(in, lozinka);
-            var kljucevi = Collections.list(ks.aliases());
-            String odabrani = null;
-            for (String alias : kljucevi) {
-                if (ks.entryInstanceOf(alias, KeyStore.PrivateKeyEntry.class)) {
-                    if (odabrani != null) {
-                        throw new IllegalArgumentException("PKCS#12 sadrži više privatnih ključeva");
-                    }
-                    odabrani = alias;
-                }
+            String ime = alias == null ? jediniKljuc(ks) : alias;
+            if (ime.isBlank() || !ks.entryInstanceOf(ime, KeyStore.PrivateKeyEntry.class)) {
+                throw new IllegalArgumentException("Alias ne označava privatni ključ u PKCS#12");
             }
-            if (odabrani == null) {
-                throw new IllegalArgumentException("PKCS#12 ne sadrži privatni ključ");
-            }
-            return new Potpisivac((PrivateKey) ks.getKey(odabrani, lozinka), (X509Certificate) ks.getCertificate(odabrani));
+            return new Potpisivac((PrivateKey) ks.getKey(ime, lozinka), (X509Certificate) ks.getCertificate(ime));
         } catch (GeneralSecurityException | IOException e) {
             throw new IllegalArgumentException("Ne mogu učitati PKCS#12: " + e.getMessage(), e);
         }
+    }
+
+    private static String jediniKljuc(KeyStore ks) throws KeyStoreException {
+        String odabrani = null;
+        for (String alias : Collections.list(ks.aliases())) {
+            if (ks.entryInstanceOf(alias, KeyStore.PrivateKeyEntry.class)) {
+                if (odabrani != null) {
+                    throw new IllegalArgumentException("PKCS#12 sadrži više privatnih ključeva, navedite alias");
+                }
+                odabrani = alias;
+            }
+        }
+        if (odabrani == null) {
+            throw new IllegalArgumentException("PKCS#12 ne sadrži privatni ključ");
+        }
+        return odabrani;
     }
 
     public X509Certificate certifikat() {

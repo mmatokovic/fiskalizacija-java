@@ -11,6 +11,7 @@ import io.github.mmatokovic.fiskalizacija.internal.b2b.Zahtjevi;
 import io.github.mmatokovic.fiskalizacija.internal.http.SoapPoziv;
 import io.github.mmatokovic.fiskalizacija.internal.xml.Xml;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 
@@ -23,6 +24,8 @@ import javax.xml.crypto.dsig.dom.DOMSignContext;
 import javax.xml.crypto.dsig.spec.C14NMethodParameterSpec;
 import javax.xml.crypto.dsig.spec.TransformParameterSpec;
 import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.KeyStore;
 import java.security.MessageDigest;
 import java.security.PrivateKey;
@@ -42,19 +45,33 @@ class PotpisTest {
     private final Potpisivac potpisivac = Primjeri.potpisivac();
 
     @Test
-    void visePrivatnihKljucevaTraziIzricitOdabir() throws Exception {
+    void visePrivatnihKljucevaTraziIzricitOdabir(@TempDir Path direktorij) throws Exception {
         var ks = KeyStore.getInstance("PKCS12");
         var lozinka = "test1234".toCharArray();
         try (var in = Primjeri.class.getResourceAsStream("/test-potpis.p12")) {
             ks.load(in, lozinka);
         }
         var zastita = new KeyStore.PasswordProtection(lozinka);
-        ks.setEntry("drugi", ks.getEntry(ks.aliases().nextElement(), zastita), zastita);
-        var out = new java.io.ByteArrayOutputStream();
-        ks.store(out, lozinka);
-        var in = new java.io.ByteArrayInputStream(out.toByteArray());
-        var e = assertThrows(IllegalArgumentException.class, () -> Potpisivac.izP12(in, lozinka));
+        var prvi = ks.aliases().nextElement();
+        var drugi = KeyStore.getInstance("PKCS12");
+        try (var in = Primjeri.class.getResourceAsStream("/test-lanac.p12")) {
+            drugi.load(in, lozinka);
+        }
+        ks.setEntry("drugi", drugi.getEntry("potpisnik", zastita), zastita);
+        ks.setCertificateEntry("samo-certifikat", drugi.getCertificate("ca"));
+        var p12 = direktorij.resolve("vise.p12");
+        try (var out = Files.newOutputStream(p12)) {
+            ks.store(out, lozinka);
+        }
+        var e = assertThrows(IllegalArgumentException.class, () -> Potpisivac.izP12(p12, lozinka));
         assertTrue(e.getMessage().contains("više privatnih"));
+        assertEquals(ks.getCertificate(prvi), Potpisivac.izP12(p12, lozinka, prvi).certifikat());
+        try (var in = Files.newInputStream(p12)) {
+            assertEquals(drugi.getCertificate("potpisnik"), Potpisivac.izP12(in, lozinka, "drugi").certifikat());
+        }
+        for (var alias : List.of("samo-certifikat", "nepoznat", " ")) {
+            assertThrows(IllegalArgumentException.class, () -> Potpisivac.izP12(p12, lozinka, alias));
+        }
     }
 
     @Test

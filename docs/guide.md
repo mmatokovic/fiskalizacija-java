@@ -176,6 +176,20 @@ Local validation is not CIS acceptance or proof of delivery.
 
 ## B2C
 
+On `main`, use the dedicated result for a TEST check. The original `provjera` method remains available.
+Both send one request. Pick one per check. `GRESKE` includes service errors, so inspect the codes.
+
+```java
+var provjera = client.provjeriRacun(racun);
+switch (provjera.ishod()) {
+    case ISPRAVAN -> System.out.println("v100");
+    case GRESKE -> provjera.greske().forEach(g -> System.err.println(g.sifra()));
+    case NEPOTVRDEN -> System.err.println(provjera.odgovor().potpisOdgovora());
+}
+```
+
+`odgovor()` retains all original codes. `greske()` omits v100 and throws for an unverified signature.
+
 `echo` checks connectivity. In TEST, `client.provjera(racun).provjeraIspravna()` requires a verified signature
 and only v100. It leaves `prihvacen()` false. Registration requires a verified response with a valid JIR.
 Preserve the original ZKI when resubmitting, especially after key rotation. For mixed groups inspect
@@ -220,13 +234,22 @@ try (var client = B2cClient.builder(Okruzenje.TEST, potpisivac).build()) {
 | `napojnica` | reports a tip for a fiscalized invoice, at most two days later |
 | `prijaviRadnoVrijeme`, `obrisiRadnoVrijeme`, `dohvatiRadnoVrijeme` | working hours of a business premises |
 | `prijaviRadnoVrijemeZaPoslovnice` | working hours for up to 100 premises, with a result per premises in `poslovnice()` |
-| `provjera` | checks an invoice without recording it; test environment only |
+| `provjeriRacun`, `provjera` | checks an invoice without recording it; test environment only |
 | `echo` | checks that the service is up |
 
 ## Spring Boot
 
-B2C requires RSA. B2B supports RSA or EC. `izP12` expects one private key. For multiple entries choose an
-alias via `KeyStore` and pass the private key and certificate to `Potpisivac`. For one client or independent
+B2C requires RSA. B2B supports RSA or EC. Without an alias, `izP12` requires exactly one private key.
+On `main`, supply a `Potpisivac` bean with the desired entry. Use the same password for the store and key.
+
+```java
+var potpisivac = Potpisivac.izP12(p12, lozinka, "fiskalizacija");
+```
+
+Use a `Path` or an `InputStream` for `p12`. Close streams you supply. A missing, blank or certificate-only
+alias fails with `IllegalArgumentException`. There is no fallback to another key.
+
+For one client or independent
 keys, omit `fiskalizacija.okruzenje` and define the desired client beans manually. Spring closes them at
 shutdown. After replacing a key, recreate clients and let outstanding calls finish before closing old clients.
 
@@ -306,13 +329,47 @@ Run the validator in a separate JVM from the repository root.
 ./mvnw -pl fiskalizacija-examples exec:exec
 ```
 
-## Open questions
+## Operation matrix
 
-| Operations | Local evidence | CIS TEST 31 Dec 2026 | Production |
-|---|---|---|---|
-| B2C echo and check | mock service | echo and signed v100 | no call |
-| B2B authorisations without OIB | official example and mock | verified signature | no call |
-| Other business calls | mock service | unconfirmed | no call |
+Local checks use a mock service. The example column identifies official material used in those tests.
+The TEST column records calls observed on 31 December 2026. ✓ means a verified response signature.
+A dash means no evidence claimed. No production calls were made.
+
+| API | Operation | Official example | Mock | CIS TEST |
+|---|---|---|---|---|
+| B2B | `evidentirajERacun` | UBL | yes | — |
+| B2B | `evidentirajIsporukuZaKojuNijeIzdanERacun` | UBL | yes | — |
+| B2B | `evidentirajNaplatu` | rejection | yes | — |
+| B2B | `evidentirajOdbijanje` | — | yes | — |
+| B2B | `ovlastenjaFiskalizacije(oib)` | response | yes | — |
+| B2B | `ovlastenjaFiskalizacije()` | response | yes | 200 ✓ |
+| B2C | `echo` | — | yes | echo |
+| B2C | `provjeriRacun / provjera` | adapted XML | yes | 200 ✓ v100 |
+| B2C | `racun` | request and response | yes | — |
+| B2C | `promijeniNacPlac` | — | yes | — |
+| B2C | `promijeniPodatkeRacuna` | — | yes | — |
+| B2C | `napojnica` | — | yes | — |
+| B2C | `prijaviRadnoVrijeme` | request | yes | — |
+| B2C | `obrisiRadnoVrijeme` | — | yes | — |
+| B2C | `dohvatiRadnoVrijeme` | response | yes | — |
+| B2C | `prijaviRadnoVrijemeZaPoslovnice` | response | yes | — |
+
+The live v100 check used `provjera`. The typed method delegates to it.
+
+## Troubleshooting
+
+| Symptom | Action |
+|---|---|
+| PKCS#12 fails before sending | Check the password and private key alias locally. Use `keytool -list -keystore file.p12 -storetype PKCS12` and enter the password at the prompt. |
+| TLS handshake fails | Verify the endpoint, hostname, clock, CA chain and proxy. The server TLS certificate is distinct from the XML signer. |
+| `NEPOUZDAN_CERTIFIKAT` | Check TEST versus production, signer CN and OIB, validity and intermediates. Reconcile before resending. Keep signer verification enabled. |
+| `NEDOSTAJE` or `NEISPRAVAN` | Preserve the original XML securely. Check for gateway rewrites. Withhold the JIR and reconcile. |
+| Timeout or `httpStatus() == 0` | Delivery may have succeeded. Persist the original identifiers and ZKI. Check the service record before retrying. |
+| SOAP Fault or malformed reply | Catch `FiskalizacijaException`. Save status and raw reply securely. Share only redacted details with support. |
+| HTTP 500 and S001 on B2B `?wsdl` | The observed GET returned a signed service error. Use the documented SOAP POST endpoint. This GET cannot diagnose a signing failure. |
+| Mixed premises results | Verify the signature and match `poslovnice()` by `oznPosPr`. Reconcile missing results and retry only confirmed failures after correction. |
+
+## Open questions
 
 1. Fiskalizacija 2.0 address: `https://cistest.apis-it.hr:8509/FiskalizacijaServiceEprod` (test) and
    `https://cis.porezna-uprava.hr:8509/FiskalizacijaService` (production), the same for eFiskalizacija and

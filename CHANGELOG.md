@@ -8,6 +8,9 @@ between minor versions.
 ## [Unreleased]
 
 ### Added
+- `B2cClient.provjeriRacun` returns a dedicated `RezultatProvjere` for TEST checks. The original
+  `provjera` method still exposes the raw response. Blank codes and repeated v100 are rejected.
+- `Potpisivac.izP12` accepts a private key alias for both paths and streams.
 - B2C `provjeraIspravna()` checks for a signed, isolated v100 result without implying registration.
 - Validation findings identify the layer; results include the selected HR CIUS version and an explicit
   valid, invalid or incomplete outcome.

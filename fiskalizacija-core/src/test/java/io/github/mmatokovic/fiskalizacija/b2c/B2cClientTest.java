@@ -138,6 +138,46 @@ class B2cClientTest {
     }
 
     @Test
+    void provjeraOdvajaPotvrduOdGresakaIPotpisa() {
+        var xml = Primjeri.tekst("/primjeri/b2c/RacunOdgovorGreska.xml").replace("RacunOdgovor", "ProvjeraOdgovor");
+        var racun = osnovniRacun().build();
+        try (var c = client()) {
+            odgovor = xml.replace("s001", "v100");
+            var r = c.provjeriRacun(racun);
+            assertThat(r.ishod()).isEqualTo(RezultatProvjere.Ishod.ISPRAVAN);
+            assertThat(r.greske()).isEmpty();
+            assertThat(r.odgovor().greske()).extracting(Greska::sifra).containsExactly("v100");
+            assertThat(r.odgovor().prihvacen()).isFalse();
+            assertThat(primljeno).hasSize(1);
+
+            potpisati = false;
+            var nepotvrden = c.provjeriRacun(racun);
+            assertThat(nepotvrden.ishod()).isEqualTo(RezultatProvjere.Ishod.NEPOTVRDEN);
+            assertThatThrownBy(nepotvrden::greske).isInstanceOf(IllegalStateException.class);
+
+            potpisati = true;
+            for (var greske : List.of(xml, xml.replace("</tns:Greske>",
+                    "<tns:Greska><tns:SifraGreske>v100</tns:SifraGreske></tns:Greska></tns:Greske>"))) {
+                odgovor = greske;
+                var neispravan = c.provjeriRacun(racun);
+                assertThat(neispravan.ishod()).isEqualTo(RezultatProvjere.Ishod.GRESKE);
+                assertThat(neispravan.greske()).extracting(Greska::sifra).containsExactly("s001");
+            }
+        }
+    }
+
+    @Test
+    void nejasnaProvjeraNijePozitivanRezultat() {
+        var xml = Primjeri.tekst("/primjeri/b2c/RacunOdgovorGreska.xml").replace("RacunOdgovor", "ProvjeraOdgovor");
+        try (var c = client()) {
+            for (var kod : List.of("", "v100</tns:SifraGreske></tns:Greska><tns:Greska><tns:SifraGreske>v100")) {
+                odgovor = xml.replace("s001", kod);
+                assertThatThrownBy(() -> c.provjeriRacun(osnovniRacun().build())).isInstanceOf(FiskalizacijaException.class);
+            }
+        }
+    }
+
+    @Test
     void produkcijaZahtijevaHttpsINeDopustaProvjeru() {
         var builder = B2cClient.builder(Okruzenje.PRODUKCIJA, potpisivac);
         assertThatThrownBy(() -> builder.adresa(adresa())).isInstanceOf(IllegalArgumentException.class);

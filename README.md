@@ -64,6 +64,10 @@ Choose the module you need. Both the validator and the Spring Boot starter bring
 
 For JPMS, add `requires io.github.mmatokovic.fiskalizacija;`.
 
+On `main`, [select a PKCS#12 alias](docs/guide.md#spring-boot) and use
+[`provjeriRacun`](docs/guide.md#b2c) for typed TEST results. See the
+[operation matrix](docs/guide.md#operation-matrix) and [troubleshooting guide](docs/guide.md#troubleshooting).
+
 ## Quick start
 
 Read a UBL 2.1 Invoice or CreditNote locally with `fiskalizacija-core`. Pass the path to the

@@ -11,7 +11,7 @@ public enum PotpisOdgovora {
     ISPRAVAN,
     /** Potpis ne odgovara sadržaju ili se ne može provjeriti. */
     NEISPRAVAN,
-    /** Potpis je kriptografski ispravan, ali certifikat potpisnika ne vodi do povjerljivog CA. */
+    /** Potpis je kriptografski ispravan, ali lanac ili identitet potpisnika nije pouzdan. */
     NEPOUZDAN_CERTIFIKAT,
     /** Odgovor nema potpis. */
     NEDOSTAJE

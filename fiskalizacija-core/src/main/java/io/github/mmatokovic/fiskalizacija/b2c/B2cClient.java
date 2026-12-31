@@ -81,11 +81,16 @@ public final class B2cClient implements AutoCloseable {
         return posalji(B2cZahtjevi.racun(racun, zastKod, postavke.sat()), zastKod, "racuni", "RacunOdgovor");
     }
 
+    /** TEST provjera bez evidentiranja i izdavanja JIR-a. */
+    public RezultatProvjere provjeriRacun(Racun racun) {
+        return new RezultatProvjere(provjera(racun));
+    }
+
     /**
      * Provjerava račun bez evidentiranja ({@code ProvjeraZahtjev}); postoji samo u testnom okruženju. Rezultati provjere
      * dolaze kao {@link Rezultat#greske()} sa šiframa {@code vXXX}.
      *
-     * @see #racun(Racun)
+     * @see #provjeriRacun(Racun)
      */
     public Rezultat provjera(Racun racun) {
         if (postavke.okruzenje() != Okruzenje.TEST) {
@@ -218,6 +223,11 @@ public final class B2cClient implements AutoCloseable {
             throw new FiskalizacijaException("Neispravna struktura " + odgovorElement, status, tijelo, null);
         }
         var greske = B2cOdgovori.greske(odgovorEl);
+        if ("ProvjeraOdgovor".equals(odgovorElement)
+                && (greske.stream().anyMatch(g -> g.sifra() == null || g.sifra().isBlank())
+                || greske.stream().filter(g -> "v100".equals(g.sifra())).count() > 1)) {
+            throw new FiskalizacijaException("Neispravne šifre provjere računa", status, tijelo, null);
+        }
         String jir = Xml.tekst(odgovorEl, "Jir");
         if ("RacunOdgovor".equals(odgovorElement) && greske.isEmpty() && !QrKod.ispravanJir(jir)) {
             throw new FiskalizacijaException("Nedostaje jednoznačan ispravan JIR", status, tijelo, null);
