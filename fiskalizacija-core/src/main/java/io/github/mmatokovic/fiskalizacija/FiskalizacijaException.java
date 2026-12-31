@@ -18,7 +18,7 @@ public class FiskalizacijaException extends RuntimeException {
     private final String soapOdgovor;
 
     public FiskalizacijaException(String poruka, int httpStatus, String soapOdgovor, Throwable uzrok) {
-        super(poruka, uzrok);
+        super(Oib.prikrij(poruka), uzrok);
         this.httpStatus = httpStatus;
         this.soapOdgovor = soapOdgovor;
     }

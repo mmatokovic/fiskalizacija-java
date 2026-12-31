@@ -11,6 +11,10 @@ public final class Oib {
     private Oib() {
     }
 
+    static String prikrij(String poruka) {
+        return poruka == null ? null : poruka.replaceAll("(?<![0-9])[0-9]{11}(?![0-9])", "***");
+    }
+
     /**
      * Provjerava format i kontrolnu znamenku.
      *

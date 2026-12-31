@@ -8,4 +8,9 @@ package io.github.mmatokovic.fiskalizacija.b2b;
  * @param opis            opis greške
  */
 public record Greska(String sifra, Integer redniBrojZapisa, String opis) {
+
+    @Override
+    public String toString() {
+        return "Greska[sifra=" + sifra + ", redniBrojZapisa=" + redniBrojZapisa + "]";
+    }
 }

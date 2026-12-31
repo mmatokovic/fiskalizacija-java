@@ -21,4 +21,9 @@ public record Odbijanje(
         LocalDate datumOdbijanja,
         VrstaRazlogaOdbijanja vrstaRazlogaOdbijanja,
         String razlogOdbijanja) {
+
+    @Override
+    public String toString() {
+        return "Odbijanje[brojDokumenta=" + brojDokumenta + ", datumOdbijanja=" + datumOdbijanja + "]";
+    }
 }

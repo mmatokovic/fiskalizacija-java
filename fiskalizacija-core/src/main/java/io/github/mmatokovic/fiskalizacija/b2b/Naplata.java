@@ -22,4 +22,9 @@ public record Naplata(
         LocalDate datumNaplate,
         BigDecimal naplaceniIznos,
         NacinPlacanja nacinPlacanja) {
+
+    @Override
+    public String toString() {
+        return "Naplata[brojDokumenta=" + brojDokumenta + ", datumNaplate=" + datumNaplate + "]";
+    }
 }

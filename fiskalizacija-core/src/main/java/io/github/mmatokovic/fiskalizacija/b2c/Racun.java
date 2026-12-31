@@ -66,6 +66,11 @@ public record Racun(
         naknade = naknade == null ? List.of() : List.copyOf(naknade);
     }
 
+    @Override
+    public String toString() {
+        return "Racun[brRac=" + brRac + ", datVrijeme=" + datVrijeme + "]";
+    }
+
     /** Obvezni podaci; ostali su prazni dok se ne postave. */
     public static Builder builder(String oib, LocalDateTime datVrijeme, BrojRacuna brRac, BigDecimal iznosUkupno,
             NacinPlacanja nacinPlac, String oibOper) {

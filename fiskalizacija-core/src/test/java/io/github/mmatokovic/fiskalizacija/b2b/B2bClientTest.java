@@ -157,6 +157,8 @@ class B2bClientTest {
 
         assertEquals(PotpisOdgovora.ISPRAVAN, r.potpisOdgovora());
         assertEquals(List.of("11111111119", "12345678903"), r.ovlasteniOibi());
+        assertFalse(r.toString().contains("11111111119"));
+        assertFalse(r.toString().contains("12345678903"));
         assertEquals(r.soapZahtjev(), primljeno.get(0));
         var zahtjev = (org.w3c.dom.Element) Xml.parsiraj(primljeno.get(0))
                 .getElementsByTagNameNS(Zahtjevi.NS_EIZV, "OvlastenjaFiskalizacijeZahtjev").item(0);
@@ -493,6 +495,17 @@ class B2bClientTest {
         odgovor = potpisanOdgovor("EvidentirajNaplatuOdgovor", "<eizv:prihvacenZahtjev>1</eizv:prihvacenZahtjev>");
 
         assertTrue(client().evidentirajNaplatu(naplata()).prihvacen());
+    }
+
+    @Test
+    void ispisPorukaNeSadrziOib() {
+        var racun = UblParser.racun(Primjeri.eRacun("eRacun_PDV25.xml"));
+        var odbijanje = new Odbijanje("1", LocalDate.EPOCH, Primjeri.OIB, "11111111119", LocalDate.EPOCH,
+                VrstaRazlogaOdbijanja.N, "OIB " + Primjeri.OIB);
+        for (var poruka : List.of(racun, naplata(), odbijanje, new Greska("S009", 1, Primjeri.OIB))) {
+            assertFalse(poruka.toString().contains(Primjeri.OIB));
+            assertFalse(poruka.toString().contains("11111111119"));
+        }
     }
 
     @Test

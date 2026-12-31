@@ -5,6 +5,7 @@ import io.github.mmatokovic.fiskalizacija.b2b.UblParser;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -42,8 +43,33 @@ class OibTest {
 
         var e = assertThrows(UblException.class, () -> UblParser.racun(xml.getBytes(StandardCharsets.UTF_8)));
 
+        assertFalse(e.getMessage().contains("12345678901"));
         assertTrue(e.greske().stream().anyMatch(g -> g.contains("BT-31") || g.contains("BT-34")), e.greske().toString());
         assertTrue(e.greske().stream().anyMatch(g -> g.contains("HR-BT-5")), e.greske().toString());
+    }
+
+    @Test
+    void porukaIznimkePrikrivaOibADetaljiOstajuDostupni() {
+        var opis = "S009 HR" + Primjeri.OIB;
+        var zahtjev = new NeispravanZahtjevException(List.of(opis));
+        var odgovor = new FiskalizacijaException(opis, 500, opis, null);
+
+        assertEquals("S009 HR***", zahtjev.getMessage());
+        assertEquals(opis, zahtjev.greske().getFirst());
+        assertEquals("S009 HR***", odgovor.getMessage());
+        assertEquals(opis, odgovor.soapOdgovor());
+    }
+
+    @Test
+    void neispravanEndpointNeOtkrivaOib() {
+        var xml = new String(Primjeri.eRacun("eRacun_PDV25.xml"), StandardCharsets.UTF_8)
+                .replace("HR" + Primjeri.OIB, "DE123")
+                .replaceFirst(Primjeri.OIB, "12345678901");
+
+        var e = assertThrows(UblException.class, () -> UblParser.racun(xml.getBytes(StandardCharsets.UTF_8)));
+
+        assertTrue(e.getMessage().contains("BT-34"));
+        assertFalse(e.getMessage().contains("12345678901"));
     }
 
     @Test

@@ -40,10 +40,10 @@ public record OvlastenjaFiskalizacije(
         return ovlasteniOibiBezProvjerePotpisa;
     }
 
-    /** Bez sirovih SOAP poruka. */
+    /** Bez OIB-a i sirovih SOAP poruka. */
     @Override
     public String toString() {
-        return "OvlastenjaFiskalizacije[idZahtjeva=" + idZahtjeva + ", ovlasteniOibi=" + ovlasteniOibiBezProvjerePotpisa
+        return "OvlastenjaFiskalizacije[idZahtjeva=" + idZahtjeva + ", brojOvlastenih=" + ovlasteniOibiBezProvjerePotpisa.size()
                 + ", potpisOdgovora=" + potpisOdgovora + ", httpStatus=" + httpStatus + ", primljeno=" + primljeno + "]";
     }
 }

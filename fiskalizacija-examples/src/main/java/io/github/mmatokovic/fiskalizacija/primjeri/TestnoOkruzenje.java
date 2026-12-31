@@ -82,7 +82,7 @@ final class TestnoOkruzenje {
             return "prihvaćeno, idZahtjeva " + r.idZahtjeva();
         }
         var g = r.greska();
-        return g == null ? "odbijeno bez opisa greške" : "odbijeno, " + g.sifra() + " " + g.opis();
+        return g == null ? "odbijeno bez opisa greške" : "odbijeno, " + g.sifra();
     }
 
     private static String varijabla(String ime) {

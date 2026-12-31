@@ -8,4 +8,9 @@ package io.github.mmatokovic.fiskalizacija.b2b;
  * @param oibOperatera   OIB operatera koji je izdao račun (HR-BT-5)
  */
 public record Izdavatelj(String ime, String oibPorezniBroj, String oibOperatera) {
+
+    @Override
+    public String toString() {
+        return "Izdavatelj[ime=" + ime + "]";
+    }
 }

@@ -4,7 +4,10 @@ package io.github.mmatokovic.fiskalizacija;
 
 /** Ishod provjere potpisa odgovora; library ne odlučuje umjesto korisnika što s njim napraviti. */
 public enum PotpisOdgovora {
-    /** Potpis je ispravan, a certifikat potpisnika vodi do jednog od povjerljivih FINA CA certifikata. */
+    /**
+     * Potpis je ispravan, a certifikat odgovara postavkama potpisnika i vodi do povjerljivog CA.
+     * Provjera potpisa ne provjerava opoziv certifikata (CRL/OCSP).
+     */
     ISPRAVAN,
     /** Potpis ne odgovara sadržaju ili se ne može provjeriti. */
     NEISPRAVAN,

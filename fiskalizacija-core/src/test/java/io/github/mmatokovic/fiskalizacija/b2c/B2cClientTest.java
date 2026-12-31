@@ -110,6 +110,13 @@ class B2cClientTest {
     }
 
     @Test
+    void ispisRacunaIPorukaNeSadrziOib() {
+        assertThat(osnovniRacun().build().toString()).doesNotContain(Primjeri.OIB);
+        assertThat(new Greska("s001", Primjeri.OIB).toString()).doesNotContain(Primjeri.OIB);
+        assertThat(new PorukaOdgovora("p003", Primjeri.OIB).toString()).doesNotContain(Primjeri.OIB);
+    }
+
+    @Test
     void greskaIzSluzbenogPrimjeraNijeIznimka() {
         odgovor = Primjeri.tekst("/primjeri/b2c/RacunOdgovorGreska.xml");
 

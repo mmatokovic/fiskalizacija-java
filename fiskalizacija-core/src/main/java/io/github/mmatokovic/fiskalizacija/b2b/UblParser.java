@@ -438,7 +438,8 @@ public final class UblParser {
             String endpoint = tekst(grupa, "cac:Party/cbc:EndpointID[@schemeID='9934']");
             if (endpoint != null) {
                 if (!Oib.ispravan(endpoint)) {
-                    greske.add("Neispravan OIB u " + btEndpointId + ": '" + endpoint + "'");
+                    greske.add("Neispravan OIB u " + btEndpointId);
+                    return null;
                 }
                 return endpoint;
             }
@@ -450,7 +451,8 @@ public final class UblParser {
         String oibOperatera(Node dobavljac) {
             String oib = obvezanTekst(dobavljac, "cac:SellerContact/cbc:ID", "HR-BT-5 OIB operatera");
             if (oib != null && !Oib.ispravan(oib)) {
-                greske.add("Neispravan OIB u HR-BT-5 OIB operatera: '" + oib + "'");
+                greske.add("Neispravan OIB u HR-BT-5 OIB operatera");
+                return null;
             }
             return oib;
         }

@@ -31,7 +31,7 @@ try (var client = B2bClient.builder(Okruzenje.TEST, potpisivac).build()) {
         System.out.println(r.idZahtjeva());
     } else {
         var greska = r.greska();
-        System.err.println(greska == null ? "Odbijeno bez opisa" : greska.sifra() + " " + greska.opis());
+        System.err.println(greska == null ? "Odbijeno bez opisa" : greska.sifra());
     }
 }
 ```
@@ -60,6 +60,12 @@ client.evidentirajNaplatu(new Naplata("1-P1-1", LocalDate.of(2026, 3, 1), "12345
 `Rezultat` uvijek sadrži sirovi potpisani zahtjev i odgovor (`soapZahtjev`, `soapOdgovor`), za arhivu i za
 analizu odbijenih poruka. Provjera potpisa odgovora vraća se kao `PotpisOdgovora`
 (`ISPRAVAN`, `NEISPRAVAN`, `NEPOUZDAN_CERTIFIKAT`, `NEDOSTAJE`). `prihvacen()` je `true` samo uz `ISPRAVAN`.
+
+Provjera potpisa odgovora obuhvaća lanac certifikata i identitet potpisnika. Opoziv certifikata ne provjerava
+se putem CRL-a ni OCSP-a. Za arhivirane odgovore `provjeriOdgovor` provjerava lanac u zadanom trenutku primitka.
+Ishod `ISPRAVAN` ne potvrđuje da certifikat tada nije bio opozvan.
+
+U dnevnik zapisujte identifikatore zahtjeva i šifre grešaka. Sirovi SOAP, detalji validacije i poruke servisa mogu sadržavati OIB-e.
 
 Iza korporativnog forward proxyja postavite ga s `Builder.proxy(ProxySelector.of(...))`.
 

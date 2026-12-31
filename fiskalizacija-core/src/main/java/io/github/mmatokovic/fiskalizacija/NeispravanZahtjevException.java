@@ -13,7 +13,7 @@ public class NeispravanZahtjevException extends RuntimeException {
     private final List<String> greske;
 
     public NeispravanZahtjevException(List<String> greske) {
-        super(String.join("; ", greske));
+        super(Oib.prikrij(String.join("; ", greske)));
         this.greske = List.copyOf(greske);
     }
 

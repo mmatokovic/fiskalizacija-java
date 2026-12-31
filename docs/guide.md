@@ -24,7 +24,7 @@ try (var client = B2bClient.builder(Okruzenje.TEST, potpisivac).build()) {
         System.out.println(r.idZahtjeva());
     } else {
         var greska = r.greska();
-        System.err.println(greska == null ? "Odbijeno bez opisa" : greska.sifra() + " " + greska.opis());
+        System.err.println(greska == null ? "Odbijeno bez opisa" : greska.sifra());
     }
 }
 ```
@@ -53,6 +53,12 @@ client.evidentirajNaplatu(new Naplata("1-P1-1", LocalDate.of(2026, 3, 1), "12345
 `Rezultat` always holds the raw signed request and response (`soapZahtjev`, `soapOdgovor`) for archiving and for
 analysing rejected messages. The response signature check is returned as `PotpisOdgovora`
 (`ISPRAVAN`, `NEISPRAVAN`, `NEPOUZDAN_CERTIFIKAT`, `NEDOSTAJE`). `prihvacen()` is `true` only with `ISPRAVAN`.
+
+Response signature verification checks the signing certificate chain and signer identity. It does not check
+revocation through CRLs or OCSP. For archived responses, `provjeriOdgovor` checks the chain at the supplied
+receipt time. An `ISPRAVAN` result cannot establish whether the certificate was revoked at that time.
+
+Log request IDs and error codes. Raw SOAP, validation details and service messages may contain OIBs.
 
 Behind a corporate forward proxy, set it with `Builder.proxy(ProxySelector.of(...))`.
 

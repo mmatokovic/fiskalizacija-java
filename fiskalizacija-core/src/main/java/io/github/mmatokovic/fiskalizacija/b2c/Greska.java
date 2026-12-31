@@ -7,4 +7,9 @@ package io.github.mmatokovic.fiskalizacija.b2c;
  * @param poruka opis
  */
 public record Greska(String sifra, String poruka) {
+
+    @Override
+    public String toString() {
+        return "Greska[sifra=" + sifra + "]";
+    }
 }

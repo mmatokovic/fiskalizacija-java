@@ -7,4 +7,9 @@ package io.github.mmatokovic.fiskalizacija.b2c;
  * @param poruka      opis
  */
 public record PorukaOdgovora(String sifraPoruke, String poruka) {
+
+    @Override
+    public String toString() {
+        return "PorukaOdgovora[sifraPoruke=" + sifraPoruke + "]";
+    }
 }

@@ -30,6 +30,9 @@ between minor versions.
 - Run the validation example in a separate JVM with `exec:exec` so Maven can exit without waiting for a worker thread.
 
 ### Security
+- Omit OIB fields and free-form service messages from diagnostic output. UBL errors identify the affected OIB field without its value.
+- Mask standalone 11-digit numbers in request validation and service exception messages. Raw details remain available.
+- Document that response signature checks do not check certificate revocation, including during archive verification.
 - XML parsers explicitly disable external resources and limit nesting to 256 elements.
 
 ## [0.2.0] - 2026-12-07
