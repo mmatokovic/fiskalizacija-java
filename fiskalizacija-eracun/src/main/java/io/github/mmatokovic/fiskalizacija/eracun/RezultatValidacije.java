@@ -1,17 +1,36 @@
 package io.github.mmatokovic.fiskalizacija.eracun;
 
 import java.util.List;
+import java.util.Objects;
 
-/** Svi nalazi validacije jednog eRačuna. */
-public record RezultatValidacije(List<Nalaz> nalazi) {
+/**
+ * Svi nalazi i ishod validacije jednog eRačuna.
+ *
+ * @param nalazi nalazi po slojevima
+ * @param verzijaHrPravila odabrana verzija HR CIUS pravila, ili {@code null} ako pravila nisu odabrana
+ * @param ishod ukupni ishod, uključujući nedovršenu validaciju
+ */
+public record RezultatValidacije(List<Nalaz> nalazi, String verzijaHrPravila, Ishod ishod) {
 
     public RezultatValidacije {
         nalazi = List.copyOf(nalazi);
+        Objects.requireNonNull(ishod, "ishod");
     }
 
-    /** Nema grešaka; upozorenja su dopuštena. */
+    public RezultatValidacije(List<Nalaz> nalazi) {
+        this(nalazi, null, nalazi.stream().anyMatch(n -> n.razina() == Nalaz.Razina.GRESKA)
+                ? Ishod.NEISPRAVAN : Ishod.ISPRAVAN);
+    }
+
+    public enum Ishod {
+        ISPRAVAN,
+        NEISPRAVAN,
+        NEPOTPUN
+    }
+
+    /** Nema grešaka i validacija je završila; upozorenja su dopuštena. */
     public boolean ispravan() {
-        return greske().isEmpty();
+        return ishod == Ishod.ISPRAVAN && greske().isEmpty();
     }
 
     public List<Nalaz> greske() {

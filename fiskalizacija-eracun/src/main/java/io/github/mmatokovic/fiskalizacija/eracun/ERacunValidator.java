@@ -2,13 +2,18 @@ package io.github.mmatokovic.fiskalizacija.eracun;
 
 import com.helger.base.location.ILocation;
 import com.helger.diver.api.coord.DVRCoordinate;
+import com.helger.phive.api.EValidationBaseType;
+import com.helger.phive.api.artefact.IValidationArtefact;
 import com.helger.phive.api.execute.ValidationContext;
 import com.helger.phive.api.execute.ValidationExecutionManager;
 import com.helger.phive.api.executorset.ValidationExecutorSetRegistry;
+import com.helger.phive.api.result.ValidationResultList;
 import com.helger.phive.en16931.EN16931Validation;
 import com.helger.phive.eracun.HReRacunValidation;
 import com.helger.phive.xml.source.IValidationSourceXML;
 import com.helger.phive.xml.source.ValidationSourceXML;
+import io.github.mmatokovic.fiskalizacija.b2b.UblException;
+import io.github.mmatokovic.fiskalizacija.b2b.UblParser;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.xml.sax.SAXException;
@@ -19,6 +24,7 @@ import javax.xml.parsers.ParserConfigurationException;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 
@@ -30,9 +36,6 @@ public final class ERacunValidator {
 
     public static final String VERZIJA_HR_PRAVILA = "1.0.4";
 
-    private static final String NS_INVOICE = "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2";
-    private static final String NS_CREDIT_NOTE = "urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2";
-
     private ERacunValidator() {
     }
 
@@ -41,13 +44,15 @@ public final class ERacunValidator {
         try {
             dokument = parsiraj(xml);
         } catch (ParserConfigurationException | SAXException | IOException e) {
-            return greska("Neispravan XML: " + e.getMessage());
+            return greska("Neispravan XML: " + e.getMessage(), Nalaz.Sloj.XML);
         }
-        Element ubl = ubl(dokument);
-        if (ubl == null) {
-            return greska("Dokument ne sadrži UBL Invoice ni CreditNote");
+        Element ubl;
+        try {
+            ubl = UblParser.izdvoji(dokument);
+        } catch (UblException e) {
+            return greska(e.getMessage(), Nalaz.Sloj.OMOTNICA);
         }
-        DVRCoordinate pravila = NS_INVOICE.equals(ubl.getNamespaceURI())
+        DVRCoordinate pravila = "Invoice".equals(ubl.getLocalName())
                 ? HReRacunValidation.VID_HR_ERACUN_UBL_INVOICE_104
                 : HReRacunValidation.VID_HR_ERACUN_UBL_CREDITNOTE_104;
         var izvor = ubl == dokument.getDocumentElement()
@@ -56,19 +61,49 @@ public final class ERacunValidator {
         var rezultati = ValidationExecutionManager.executeValidation(
                 Registar.INSTANCA.getOfID(pravila), izvor, ValidationContext.createDefault(Locale.ROOT));
 
+        return rezultat(rezultati, VERZIJA_HR_PRAVILA);
+    }
+
+    static RezultatValidacije rezultat(ValidationResultList rezultati, String verzijaHrPravila) {
         var nalazi = new ArrayList<Nalaz>();
+        var ispravniSlojevi = EnumSet.noneOf(Nalaz.Sloj.class);
         for (var rezultat : rezultati) {
             if (rezultat.getValidity().isSkipped()) {
                 continue;
             }
+            var sloj = sloj(rezultat.getValidationArtefact());
+            if (rezultat.getValidity().isValid()) {
+                ispravniSlojevi.add(sloj);
+            }
             for (var e : rezultat.getErrorList()) {
                 if (e.isError() || e.isFailure()) {
                     nalazi.add(new Nalaz(e.isError() ? Nalaz.Razina.GRESKA : Nalaz.Razina.UPOZORENJE,
-                            e.getErrorID(), e.getErrorText(Locale.ROOT), lokacija(e.getErrorFieldName(), e.getErrorLocation())));
+                            e.getErrorID(), e.getErrorText(Locale.ROOT),
+                            lokacija(e.getErrorFieldName(), e.getErrorLocation()), sloj));
                 }
             }
         }
-        return new RezultatValidacije(nalazi);
+        var valjanost = rezultati.getOverallValidity();
+        boolean neispravan = valjanost.isInvalid() || nalazi.stream().anyMatch(n -> n.razina() == Nalaz.Razina.GRESKA);
+        boolean ispravan = valjanost.isValid()
+                && ispravniSlojevi.containsAll(EnumSet.of(Nalaz.Sloj.XSD, Nalaz.Sloj.EN_16931, Nalaz.Sloj.HR_CIUS));
+        var ishod = neispravan ? RezultatValidacije.Ishod.NEISPRAVAN
+                : ispravan ? RezultatValidacije.Ishod.ISPRAVAN : RezultatValidacije.Ishod.NEPOTPUN;
+        return new RezultatValidacije(nalazi, verzijaHrPravila, ishod);
+    }
+
+    private static Nalaz.Sloj sloj(IValidationArtefact artefakt) {
+        if (artefakt.getValidationType().getBaseType() == EValidationBaseType.XSD) {
+            return Nalaz.Sloj.XSD;
+        }
+        String putanja = artefakt.getRuleResourcePath();
+        if (putanja.endsWith("HR-CIUS-EXT-EN16931-UBL.xslt")) {
+            return Nalaz.Sloj.HR_CIUS;
+        }
+        if (putanja.endsWith("EN16931-UBL-validation.xslt")) {
+            return Nalaz.Sloj.EN_16931;
+        }
+        return Nalaz.Sloj.NEPOZNAT;
     }
 
     private static String lokacija(String polje, ILocation mjesto) {
@@ -78,18 +113,9 @@ public final class ERacunValidator {
         return mjesto != null && mjesto.hasLineNumber() ? "redak " + mjesto.getLineNumber() : null;
     }
 
-    private static RezultatValidacije greska(String poruka) {
-        return new RezultatValidacije(List.of(new Nalaz(Nalaz.Razina.GRESKA, null, poruka, null)));
-    }
-
-    private static Element ubl(Document dokument) {
-        for (String ns : new String[]{NS_INVOICE, NS_CREDIT_NOTE}) {
-            var el = dokument.getElementsByTagNameNS(ns, ns.equals(NS_INVOICE) ? "Invoice" : "CreditNote");
-            if (el.getLength() > 0) {
-                return (Element) el.item(0);
-            }
-        }
-        return null;
+    private static RezultatValidacije greska(String poruka, Nalaz.Sloj sloj) {
+        return new RezultatValidacije(List.of(new Nalaz(Nalaz.Razina.GRESKA, null, poruka, null, sloj)),
+                null, RezultatValidacije.Ishod.NEISPRAVAN);
     }
 
     private static Document parsiraj(byte[] xml) throws ParserConfigurationException, SAXException, IOException {

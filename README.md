@@ -13,6 +13,8 @@ to Porezna uprava. The core client uses only the JDK.
 - **Fiskalizacija 1.0** covers consumer invoices, ZKI, JIR, QR links, payment changes, tips and business hours.
 
 The SDK works with existing invoices. Your ERP or intermediary creates and exchanges them.
+Fiscalization records invoice and payment data with Porezna; it does not deliver an invoice to its recipient.
+The AS4 access point, AMS/MPS discovery and full SBDH validation are separate from this SDK.
 This independent project has no affiliation with Porezna uprava, Fina or APIS IT.
 
 ## Compatibility
@@ -22,7 +24,9 @@ This independent project has no affiliation with Porezna uprava, Fina or APIS IT
 | [`0.2.0`](https://github.com/mmatokovic/fiskalizacija-java/releases/tag/v0.2.0) | 17+ | 4.7.4 | 1.0.4 |
 | `main` | 21+ | 5.1.4 | 1.0.4 |
 
-PHIVE and HR CIUS versions apply to `fiskalizacija-eracun`. Before 1.0.0, minor releases may change the public API.
+PHIVE and HR CIUS versions apply to `fiskalizacija-eracun`. Java 21 is the new minimum on `main`
+and for the next release (0.3.0); Java 17 users should stay on 0.2.0.
+Before 1.0.0, minor releases may change the public API. The installation snippets below use the latest published release.
 
 > **Validation limits.** The validator uses HR CIUS 1.0.4. Passing `HR-BR-25` alone does not confirm that a KPD
 > code is valid on the invoice date. For invoices from 1 January 2027, review your mappings and apply the
@@ -79,7 +83,10 @@ For business rule validation, add the validator module.
 ```
 
 To run the [validation example](fiskalizacija-examples/src/main/java/io/github/mmatokovic/fiskalizacija/primjeri/ValidacijaERacuna.java) from a checkout, use JDK 21+.
-The sample prints validation warnings followed by `eRačun je ispravan`. Warnings are separate from errors.
+The sample prints the selected HR CIUS rule version, findings by validation layer and the overall outcome.
+On `main`, the result distinguishes an invalid invoice from incomplete validation:
+`ispravan()` is true only for successful validation without errors. See [validation results](docs/guide.md#validation-results).
+Local validation does not establish that the invoice has been delivered or accepted by CIS.
 
 ```bash
 ./mvnw install -DskipTests

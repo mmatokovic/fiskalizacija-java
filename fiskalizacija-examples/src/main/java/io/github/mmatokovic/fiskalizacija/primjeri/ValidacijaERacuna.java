@@ -16,7 +16,12 @@ public final class ValidacijaERacuna {
 
         var rezultat = ERacunValidator.validiraj(xml);
 
-        rezultat.nalazi().forEach(n -> System.out.println(n.razina() + " " + n.pravilo() + ": " + n.poruka()));
-        System.out.println(rezultat.ispravan() ? "eRačun je ispravan" : "eRačun nije ispravan");
+        System.out.println("HR CIUS: " + rezultat.verzijaHrPravila());
+        rezultat.nalazi().forEach(n -> System.out.println(n.sloj() + " " + n.razina() + " " + n.pravilo() + ": " + n.poruka()));
+        System.out.println(switch (rezultat.ishod()) {
+            case ISPRAVAN -> "eRačun je ispravan";
+            case NEISPRAVAN -> "eRačun nije ispravan";
+            case NEPOTPUN -> "Validacija eRačuna nije dovršena";
+        });
     }
 }

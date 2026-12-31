@@ -1,5 +1,14 @@
 package io.github.mmatokovic.fiskalizacija.eracun;
 
+import com.helger.diagnostics.error.list.ErrorList;
+import com.helger.io.resource.ClassPathResource;
+import com.helger.phive.api.EValidationType;
+import com.helger.phive.api.artefact.ValidationArtefact;
+import com.helger.phive.api.result.ValidationResult;
+import com.helger.phive.api.result.ValidationResultList;
+import com.helger.phive.api.validity.EExtendedValidity;
+import io.github.mmatokovic.fiskalizacija.b2b.UblException;
+import io.github.mmatokovic.fiskalizacija.b2b.UblParser;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -12,12 +21,15 @@ import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ERacunValidatorTest {
@@ -31,6 +43,8 @@ class ERacunValidatorTest {
         var r = ERacunValidator.validiraj(primjer(ime).getBytes(StandardCharsets.UTF_8));
 
         assertTrue(r.ispravan(), ime + ": " + r.greske());
+        assertEquals(RezultatValidacije.Ishod.ISPRAVAN, r.ishod());
+        assertEquals("1.0.4", r.verzijaHrPravila());
     }
 
     private static Stream<String> sluzbeniPrimjeri() throws IOException {
@@ -46,6 +60,9 @@ class ERacunValidatorTest {
         var r = ERacunValidator.validiraj(primjer(BEZ_KPD).getBytes(StandardCharsets.UTF_8));
 
         assertEquals(List.of("HR-BR-25"), r.greske().stream().map(Nalaz::pravilo).toList());
+        assertEquals(Nalaz.Sloj.HR_CIUS, r.greske().getFirst().sloj());
+        assertEquals("1.0.4", r.verzijaHrPravila());
+        assertEquals(RezultatValidacije.Ishod.NEISPRAVAN, r.ishod());
     }
 
     @Test
@@ -91,6 +108,68 @@ class ERacunValidatorTest {
     }
 
     @Test
+    void razlikujeXsdIEn16931Nalaze() {
+        String xml = primjer("eRacun_PDV25.xml");
+        var xsd = ERacunValidator.validiraj(xml.replace("125.00</cbc:PayableAmount>", "abc</cbc:PayableAmount>")
+                .getBytes(StandardCharsets.UTF_8));
+        assertEquals(RezultatValidacije.Ishod.NEISPRAVAN, xsd.ishod());
+        assertTrue(xsd.greske().stream().anyMatch(n -> n.sloj() == Nalaz.Sloj.XSD), xsd.greske().toString());
+
+        var en = ERacunValidator.validiraj(xml.replace("125.00</cbc:PayableAmount>", "126.00</cbc:PayableAmount>")
+                .getBytes(StandardCharsets.UTF_8));
+        assertFalse(en.ispravan());
+        assertTrue(en.greske().stream().anyMatch(n -> n.sloj() == Nalaz.Sloj.EN_16931
+                && "BR-CO-16".equals(n.pravilo())), en.greske().toString());
+    }
+
+    @Test
+    void praznaValidacijaNijeUspjesna() {
+        var r = ERacunValidator.rezultat(ValidationResultList.createNoSource(), "1.0.4");
+
+        assertEquals(RezultatValidacije.Ishod.NEPOTPUN, r.ishod());
+        assertFalse(r.ispravan());
+        assertTrue(r.greske().isEmpty());
+    }
+
+    @Test
+    void neprimijenjenObvezanSlojNijeUspjesnaValidacija() {
+        var rezultati = ValidationResultList.createNoSource();
+        rezultati.add(new ValidationResult(new ValidationArtefact(EValidationType.XSD, new ClassPathResource("invoice.xsd")),
+                new ErrorList(), EExtendedValidity.VALID, Duration.ZERO));
+        rezultati.add(new ValidationResult(new ValidationArtefact(EValidationType.SCHEMATRON_XSLT2,
+                new ClassPathResource("EN16931-UBL-validation.xslt")), new ErrorList(), EExtendedValidity.VALID, Duration.ZERO));
+        rezultati.add(ValidationResult.createNotApplicableResult(new ValidationArtefact(EValidationType.SCHEMATRON_XSLT2,
+                new ClassPathResource("HR-CIUS-EXT-EN16931-UBL.xslt")), Duration.ZERO));
+
+        assertTrue(rezultati.getOverallValidity().isValid());
+        var r = ERacunValidator.rezultat(rezultati, "1.0.4");
+        assertEquals(RezultatValidacije.Ishod.NEPOTPUN, r.ishod());
+        assertFalse(r.ispravan());
+    }
+
+    @Test
+    void odbijaDvosmisleneIProizvoljneOmotnice() {
+        String invoice = primjer("eRacun_PDV25.xml").replaceFirst("<\\?xml[^>]*\\?>", "");
+        String creditNote = primjer("Odobrenje.xml").replaceFirst("<\\?xml[^>]*\\?>", "");
+        String sbd = "<StandardBusinessDocument xmlns=\"http://www.unece.org/cefact/namespaces/StandardBusinessDocumentHeader\">";
+        String header = "<StandardBusinessDocumentHeader/>";
+        for (String xml : List.of(
+                "<a>" + invoice + "</a>",
+                "<StandardBusinessDocument>" + header + invoice + "</StandardBusinessDocument>",
+                sbd + invoice + "</StandardBusinessDocument>",
+                sbd + header + creditNote + invoice + "</StandardBusinessDocument>",
+                sbd + header + "<a>" + invoice + "</a></StandardBusinessDocument>",
+                sbd + "<StandardBusinessDocumentHeader>" + invoice + "</StandardBusinessDocumentHeader></StandardBusinessDocument>")) {
+            byte[] bytes = xml.getBytes(StandardCharsets.UTF_8);
+            var rezultat = ERacunValidator.validiraj(bytes);
+            assertFalse(rezultat.ispravan());
+            assertEquals(Nalaz.Sloj.OMOTNICA, rezultat.greske().getFirst().sloj());
+            assertNull(rezultat.verzijaHrPravila());
+            assertThrows(UblException.class, () -> UblParser.racun(bytes));
+        }
+    }
+
+    @Test
     void dokumentKojiNijeERacun() {
         assertEquals(1, ERacunValidator.validiraj("nije xml".getBytes(StandardCharsets.UTF_8)).greske().size());
         assertEquals(List.of("Dokument ne sadrži UBL Invoice ni CreditNote"),
@@ -104,6 +183,8 @@ class ERacunValidatorTest {
 
         assertFalse(r.ispravan());
         assertTrue(r.greske().getFirst().poruka().startsWith("Neispravan XML:"));
+        assertEquals(Nalaz.Sloj.XML, r.greske().getFirst().sloj());
+        assertNull(r.verzijaHrPravila());
     }
 
     @Test
@@ -112,6 +193,8 @@ class ERacunValidatorTest {
 
         assertFalse(r.ispravan());
         assertTrue(r.greske().getFirst().poruka().startsWith("Neispravan XML:"));
+        assertEquals(Nalaz.Sloj.XML, r.greske().getFirst().sloj());
+        assertNull(r.verzijaHrPravila());
     }
 
     private static String primjer(String ime) {

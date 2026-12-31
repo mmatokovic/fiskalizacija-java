@@ -7,12 +7,18 @@ between minor versions.
 
 ## [Unreleased]
 
+### Added
+- Validation findings identify the layer; results include the selected HR CIUS version and an explicit
+  valid, invalid or incomplete outcome.
+
 ### Changed
 - The README now links to separate [English](docs/guide.md) and [Croatian](docs/guide-hr.md) integration guides.
 - The minimum Java version for all modules is now 21 (breaking change).
 - Update PHIVE rules to 5.1.4 and PHIVE to 13.0.3; HR CIUS validation still selects 1.0.4.
 
 ### Fixed
+- Parse and validate the same single UBL payload. Reject arbitrary XML wrappers and ambiguous SBD envelopes.
+- Incomplete PHIVE validation is no longer treated as successful.
 - Apply the configured HTTP timeout to the complete SOAP response, including its body.
 - The examples distinguish unverified responses from rejections, handle missing error details and report
   payment only after confirmed invoice acceptance.

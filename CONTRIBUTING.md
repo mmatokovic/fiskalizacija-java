@@ -38,6 +38,21 @@ The library follows the official sources, which are the documentation for its de
 - Record user-visible changes in [CHANGELOG.md](CHANGELOG.md) under `Unreleased`.
 - The build must pass without compiler or javadoc warnings.
 
+## Release readiness
+
+For 0.3.0, verify the released HR CIUS 1.0.5 rules, date-boundary regressions for Invoice and
+CreditNote, historical 1.0.4 validation, Java 21/25 build and the Java 21 breaking-change notice.
+Do not claim 1.0.5 support until the integrated version is published and tested.
+
+Before 1.0.0, complete the above and confirm the documented B2B and B2C operations against the official
+TEST services using an authorised certificate and OIB. Retain redacted evidence of accepted, signature-verified
+responses and rejected-request cases. Review the public API and compatibility, run the full build and the
+release rehearsal, and resolve or document remaining integration limitations before tagging.
+AS4 exchange is not a prerequisite for a stable fiscalization SDK. If added, isolate it in an optional module
+with its own AMS/MPS discovery, SBDH, certificate/trust and AS4 transport tests, following the
+[official technical standards](https://porezna.gov.hr/fiskalizacija/bezgotovinski-racuni/eracun).
+An access point must also pass the [official conformance testing](https://porezna.gov.hr/fiskalizacija/bezgotovinski-racuni/bezgotovinski-racuni-novosti/o/pokrenut-portal-za-testiranje).
+
 ## Releasing
 
 Tag a commit on `main` to set the published version. The default `revision` in `pom.xml` is for local snapshot builds.
