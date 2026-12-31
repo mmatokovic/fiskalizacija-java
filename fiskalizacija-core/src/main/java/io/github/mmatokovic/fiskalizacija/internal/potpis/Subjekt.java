@@ -1,5 +1,7 @@
 package io.github.mmatokovic.fiskalizacija.internal.potpis;
 
+import io.github.mmatokovic.fiskalizacija.Okruzenje;
+
 import javax.security.auth.x500.X500Principal;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
@@ -57,6 +59,14 @@ public final class Subjekt {
 
     public static Predicate<X509Certificate> sadrziOib(String oib) {
         return c -> imaOib(c, oib);
+    }
+
+    public static Predicate<X509Certificate> potpisnik(Okruzenje okruzenje) {
+        String oib = switch (okruzenje) {
+            case TEST -> Okruzenje.OIB_APIS_IT;
+            case PRODUKCIJA -> "18683136487";
+        };
+        return potpisnik(okruzenje.potpisnikOdgovora(), oib);
     }
 
     /** CN je točno {@code cn}, a OIB je {@code oib}. */

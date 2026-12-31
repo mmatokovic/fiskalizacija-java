@@ -4,7 +4,7 @@ import java.net.URI;
 
 /**
  * Adrese servisa i potpisnik odgovora po okruženju, prema tehničkim specifikacijama Fiskalizacije 2.0 (pogl. 9 i 10)
- * i 1.0 v2.7 (pogl. 5 i 6.1). Odgovore u oba sustava potpisuje aplikacijski certifikat APIS IT-a.
+ * i 1.0 v2.7 (pogl. 5 i 6.1).
  */
 public enum Okruzenje {
     /** Testno okruženje; vjeruje i FINA demo certifikatima. */
@@ -15,7 +15,7 @@ public enum Okruzenje {
             URI.create("https://cis.porezna-uprava.hr:8449/FiskalizacijaService"),
             "fiskalcis");
 
-    /** OIB APIS IT-a, čiji certifikati {@code fiskalcis} i {@code fiskalcistest} potpisuju odgovore. */
+    /** OIB APIS IT-a na testnom certifikatu {@code fiskalcistest}. */
     public static final String OIB_APIS_IT = "02994650199";
 
     private final URI adresaB2b;

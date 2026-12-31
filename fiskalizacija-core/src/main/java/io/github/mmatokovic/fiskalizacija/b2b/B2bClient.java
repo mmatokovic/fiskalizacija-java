@@ -361,7 +361,7 @@ public final class B2bClient implements AutoCloseable {
         private Builder(Okruzenje okruzenje, Potpisivac potpisivac) {
             this.potpisivac = potpisivac;
             this.postavke = Postavke.zadane(okruzenje, okruzenje.adresaB2b(),
-                    Subjekt.potpisnik(okruzenje.potpisnikOdgovora(), Okruzenje.OIB_APIS_IT));
+                    Subjekt.potpisnik(okruzenje));
         }
 
         /** Za gateway ili reverse proxy ispred servisa Porezne uprave; za forward proxy vidi {@link #proxy(ProxySelector)}. */
@@ -410,9 +410,8 @@ public final class B2bClient implements AutoCloseable {
         }
 
         /**
-         * Koji certifikat smije potpisati odgovor, uz ispravan lanac do povjerljivih CA. Zadano: {@code CN=fiskalcis}
-         * (u testu {@code fiskalcistest}) s OIB-om {@value Okruzenje#OIB_APIS_IT}, prema poglavlju 9 specifikacije, jer svaki
-         * porezni obveznik ima vlastiti FINA certifikat kojim bi inače mogao potpisati lažni odgovor.
+         * Zamjenjuje zadanu provjeru CN-a i OIB-a potpisnika (Ministarstvo financija u produkciji,
+         * APIS IT u testu). Provjera potpisa i lanca do povjerljivih CA ostaje obvezna.
          */
         public Builder potpisnikOdgovora(Predicate<X509Certificate> provjera) {
             postavke = postavke.potpisnikOdgovora(provjera);

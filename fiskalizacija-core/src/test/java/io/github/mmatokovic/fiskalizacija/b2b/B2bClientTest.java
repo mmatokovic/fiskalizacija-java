@@ -437,7 +437,7 @@ class B2bClientTest {
     }
 
     @Test
-    void zadanoSePrihvacaSamoPotpisnikSOibomMinistarstvaFinancija() {
+    void zadaniTestniPotpisnikOdbijaDrugiCertifikat() {
         status = 200;
         odgovor = potpisanOdgovor("EvidentirajNaplatuOdgovor", "<eizv:prihvacenZahtjev>true</eizv:prihvacenZahtjev>");
         var zadani = B2bClient.builder(Okruzenje.TEST, potpisivac)

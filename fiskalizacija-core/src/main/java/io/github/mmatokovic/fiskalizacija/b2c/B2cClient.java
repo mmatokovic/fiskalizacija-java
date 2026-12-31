@@ -266,7 +266,7 @@ public final class B2cClient implements AutoCloseable {
         private Builder(Okruzenje okruzenje, Potpisivac potpisivac) {
             this.potpisivac = potpisivac;
             this.postavke = Postavke.zadane(okruzenje, okruzenje.adresaB2c(),
-                    Subjekt.potpisnik(okruzenje.potpisnikOdgovora(), Okruzenje.OIB_APIS_IT));
+                    Subjekt.potpisnik(okruzenje));
         }
 
         /** Za gateway ili reverse proxy ispred servisa; za forward proxy vidi {@link #proxy(ProxySelector)}. */
@@ -315,8 +315,8 @@ public final class B2cClient implements AutoCloseable {
         }
 
         /**
-         * Koji certifikat smije potpisati odgovor, uz ispravan lanac do povjerljivih CA. Zadano: {@code CN=fiskalcis}
-         * (u testu {@code fiskalcistest}) i {@value Okruzenje#OIB_APIS_IT} u subjektu, prema poglavlju 5 specifikacije.
+         * Zamjenjuje zadanu provjeru CN-a i OIB-a potpisnika (Ministarstvo financija u produkciji,
+         * APIS IT u testu). Provjera potpisa i lanca do povjerljivih CA ostaje obvezna.
          */
         public Builder potpisnikOdgovora(Predicate<X509Certificate> provjera) {
             postavke = postavke.potpisnikOdgovora(provjera);

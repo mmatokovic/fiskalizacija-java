@@ -17,6 +17,10 @@ Fiscalization records invoice and payment data with Porezna; it does not deliver
 The AS4 access point, AMS/MPS discovery and full SBDH validation are separate from this SDK.
 This independent project has no affiliation with Porezna uprava, Fina or APIS IT.
 
+> **Production notice for 0.2.0.** The default signer check can reject responses signed by the
+> current production `fiskalcis` certificate. The correction is on `main`. Reconcile the original
+> request before retrying. Keep signature and signer checks enabled.
+
 ## Compatibility
 
 | SDK | Java | PHIVE rules | HR CIUS |

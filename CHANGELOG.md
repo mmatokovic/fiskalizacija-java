@@ -30,6 +30,7 @@ between minor versions.
 - Run the validation example in a separate JVM with `exec:exec` so Maven can exit without waiting for a worker thread.
 
 ### Security
+- Check the production response signer against the Ministry of Finance OIB and the TEST signer against APIS IT in both clients.
 - Omit OIB fields and free-form service messages from diagnostic output. UBL errors identify the affected OIB field without its value.
 - Mask standalone 11-digit numbers in request validation and service exception messages. Raw details remain available.
 - Document that response signature checks do not check certificate revocation, including during archive verification.

@@ -269,9 +269,9 @@ Ovi izbori prate tehničke specifikacije, ali ih još treba potvrditi na testnom
 1. Adresa Fiskalizacije 2.0: `https://cistest.apis-it.hr:8509/FiskalizacijaServiceEprod` (test) i
    `https://cis.porezna-uprava.hr:8509/FiskalizacijaService` (produkcija), ista za eFiskalizaciju i eIzvještavanje
    (specifikacija 2.0, poglavlje 10).
-2. Odgovore u oba sustava potpisuje aplikacijski certifikat APIS IT-a `fiskalcis` (u testu `fiskalcistest`), a ne
-   TLS certifikat (2.0 poglavlje 9, 1.0 poglavlje 5). Testni certifikat nosi OIB `02994650199`; pretpostavka je da ga
-   nosi i produkcijski. Ako ne, postavite vlastitu provjeru s `Builder.potpisnikOdgovora(...)`.
+2. Prema [objavljenim certifikatima](https://porezna.gov.hr/fiskalizacija/gotovinski-racuni/tehnicki-podaci/o/certifikati-za-preuzimanje)
+   produkcijski potpisnik je `fiskalcis` (Ministarstvo financija, OIB `18683136487`), a testni
+   `fiskalcistest` (APIS IT, OIB `02994650199`). Poslužiteljski TLS certifikat služi za uspostavu veze.
 3. `idZahtjeva` u odgovoru 2.0 generira Porezna (poglavlje 5.7.1.1), pa se ne uspoređuje s `id`-em zahtjeva;
    `Rezultat` čuva oba.
 4. Zahtjevi su SOAP 1.1 s `Content-Type: text/xml; charset=utf-8`; specifikacija 2.0 traži SOAP 1.1 i WS-I, ali
@@ -287,9 +287,8 @@ Ovi izbori prate tehničke specifikacije, ali ih još treba potvrditi na testnom
    Njezin primjer neuspješnog odgovora ima prazan `ovlasteniOib` i nema šifru greške, što XSD ne dopušta; takav
    odgovor daje praznu listu, a SOAP Fault je `FiskalizacijaException`.
 
-Svaki porezni obveznik ima FINA certifikat, pa ispravan lanac sam nije dovoljan. OIB se priznaje samo tamo gdje ga
-FINA upisuje: u organizationIdentifier (`HR02994650199` u `fiskalcistest`) ili u serialNumber
-(`VATHR-18683136487.341` u Poreznom TLS certifikatu), nikad drugdje u subjektu, koji vlasnik certifikata dijelom bira sam.
+Uz pouzdani lanac moraju odgovarati CN i OIB. Prije zamjene provjerite nove certifikate.
+Za arhivirane odgovore provjerite identitet potpisnika u trenutku primitka. Ne isključujte provjeru potpisnika.
 
 ## Paketi javnog API-ja
 

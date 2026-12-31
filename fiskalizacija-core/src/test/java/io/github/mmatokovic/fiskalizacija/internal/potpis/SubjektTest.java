@@ -46,6 +46,15 @@ class SubjektTest {
         assertThat(Subjekt.potpisnik("fiskalcistest", MINISTARSTVO_FINANCIJA)).rejects(fiskalcistest);
     }
 
+    @Test
+    void sluzbeniPotpisniciPripadajuSamoSvojemOkruzenju() {
+        var produkcija = certifikat("fiskalcis.pem");
+        var tls = certifikat("cis-2026.pem");
+        assertThat(Subjekt.potpisnik(Okruzenje.PRODUKCIJA)).accepts(produkcija).rejects(fiskalcistest, tls, lazni);
+        assertThat(Subjekt.potpisnik(Okruzenje.TEST)).accepts(fiskalcistest).rejects(produkcija, tls, lazni);
+        assertThat(Subjekt.potpisnik("fiskalcis", Okruzenje.OIB_APIS_IT)).rejects(produkcija);
+    }
+
     private static X509Certificate certifikat(String ime) {
         try (var in = SubjektTest.class.getResourceAsStream("/primjeri/certifikati/" + ime)) {
             return (X509Certificate) CertificateFactory.getInstance("X.509").generateCertificate(in);
