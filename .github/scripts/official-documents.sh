@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Fails when Porezna uprava publishes Fiskalizacija 2.0 schemas or a technical specification other than those
-# this library follows.
+# Changes require review. Never update trust anchors automatically.
 set -euo pipefail
 
 BASE=https://porezna.gov.hr/fiskalizacija
@@ -49,4 +48,26 @@ if [ "$schemas" -ne 2 ] || [ "$specs" -ne 1 ]; then
   echo "::error::Expected 2 schema archives and 1 specification on $PAGE, found $schemas and $specs"
   fail=1
 fi
+
+b2c=$BASE/gotovinski-racuni/tehnicki-podaci/o
+curl -fsSL "$b2c/tehnicki-podaci" -o "$tmp/technical"
+curl -fsSL "$b2c/certifikati-za-preuzimanje" -o "$tmp/certificates"
+
+check_latest() {
+  local url
+  url=$(grep -Eo 'https://porezna-uprava\.gov\.hr/UserDocsImages/Fiskalizacija/[^"<> ]+' "$tmp/$1" |
+    grep -iE "/$2" | sed -n '1p') || true
+  if [[ -z "$url" ]] || ! curl -fsSL "$url" -o "$tmp/latest" ||
+      ! echo "$3  $tmp/latest" | sha256sum -c --status; then
+    echo "::error::Review B2C $2 on $b2c ($url)"
+    fail=1
+  fi
+}
+
+# Technical specification v2.7 and WSDL v1.10
+check_latest technical 'Fiskalizacija.*specifikacija.*korisnike.*\.pdf$' 634ef792c5a01814f20666a324d5965a8c4057c4c016e4644a194af0d86718d5
+check_latest technical 'Fiskalizacija-WSDL-EDUC.*\.zip$' 1b6faf82f70defedf82f962a2182dc0a9427935c6a819e8695be041f4df2abeb
+check_latest technical 'Fiskalizacija-WSDL-PROD.*\.zip$' 5552464d9128dccfe33efd9961ffd001a98ed0e8a268e1737ff0eb64d9a0f401
+check_latest certificates 'fiskalcis.*\.zip$' 94b736d5986c0d12f8e8dc431f5dad5837b1adeddfa89eafeb4744cbfe9a1429
+check_latest certificates 'cis\.porezna-uprava\.hr.*\.zip$' b4eaf67c111744f4add268dbee484240e864a249b44a29103a19b4d9b27568a3
 exit $fail

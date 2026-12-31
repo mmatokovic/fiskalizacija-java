@@ -26,6 +26,9 @@ jobs:
           java-version: ${{ matrix.java }}
           cache: maven
       - run: ./mvnw -B -ntp clean verify
+      - name: Check public API and README consumer
+        if: matrix.java == 21
+        run: python3 .github/scripts/check_api.py
 
   release-checks:
     runs-on: ubuntu-latest
