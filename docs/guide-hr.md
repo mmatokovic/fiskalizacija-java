@@ -101,6 +101,8 @@ List<String> ovlasteni = client.ovlastenjaFiskalizacije("12345678903").ovlasteni
 
 ## Ulazni eRačuni
 
+Parser zahtijeva točno jedan ukupni PDV (BT-110) u valuti računa. Valjan EndpointID ne može zamijeniti neispravan OIB u polju CompanyID.
+
 Za račune koje ne kontrolirate postoji tolerantno čitanje: greške se skupljaju, a polja koja se nisu mogla
 pročitati ostaju `null`.
 

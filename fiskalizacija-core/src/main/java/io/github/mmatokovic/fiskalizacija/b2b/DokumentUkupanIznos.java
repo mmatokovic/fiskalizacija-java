@@ -9,7 +9,7 @@ import java.math.BigDecimal;
  * @param popust                       zbroj popusta na razini dokumenta (BT-107), ili {@code null}
  * @param trosak                       zbroj troškova na razini dokumenta (BT-108), ili {@code null}
  * @param iznosBezPdv                  ukupan iznos bez PDV-a (BT-109)
- * @param pdv                          ukupan PDV (BT-110); nula ako ga eRačun nema, jer je u poruci obvezan
+ * @param pdv                          ukupan PDV (BT-110) u valuti računa
  * @param iznosSPdv                    ukupan iznos s PDV-om (BT-112)
  * @param placeniIznos                 već plaćeni iznos (BT-113), ili {@code null}
  * @param iznosKojiDospijevaZaPlacanje iznos za plaćanje (BT-115)

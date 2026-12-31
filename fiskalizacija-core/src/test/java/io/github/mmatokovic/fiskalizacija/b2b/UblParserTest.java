@@ -179,6 +179,28 @@ class UblParserTest {
         assertEquals(izvorni.ukupanIznos().pdv(), r.ukupanIznos().pdv());
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"", "<cbc:TaxAmount currencyID=\"USD\">999.99</cbc:TaxAmount>",
+            "<cbc:TaxAmount currencyID=\"EUR\">999.99</cbc:TaxAmount><cbc:TaxAmount currencyID=\"EUR\">25.00</cbc:TaxAmount>"})
+    void zahtijevaJedanUkupniPdvUValutiRacuna(String zamjena) {
+        var xml = new String(Primjeri.eRacun("eRacun_PDV25.xml"), StandardCharsets.UTF_8)
+                .replaceFirst("<cbc:TaxAmount[^>]*>[^<]*</cbc:TaxAmount>", zamjena).getBytes(StandardCharsets.UTF_8);
+        var greske = new ArrayList<String>();
+
+        assertThrows(UblException.class, () -> UblParser.racun(xml));
+        assertNull(UblParser.racun(xml, greske).ukupanIznos().pdv());
+        assertTrue(greske.stream().anyMatch(g -> g.contains("BT-110")));
+    }
+
+    @Test
+    void endpointNePrikrivaNeispravanOibIzdavatelja() {
+        var xml = new String(Primjeri.eRacun("eRacun_PDV25.xml"), StandardCharsets.UTF_8)
+                .replace("HR" + Primjeri.OIB, "HR12345678901").getBytes(StandardCharsets.UTF_8);
+
+        assertTrue(assertThrows(UblException.class, () -> UblParser.racun(xml)).getMessage().contains("BT-31"));
+        assertNull(UblParser.racun(xml, new ArrayList<>()).izdavatelj().oibPorezniBroj());
+    }
+
     @Test
     void uzimajuSeSamoKpdKlasifikacije() {
         String xml = new String(Primjeri.eRacun("eRacun_PDV25.xml"), StandardCharsets.UTF_8)

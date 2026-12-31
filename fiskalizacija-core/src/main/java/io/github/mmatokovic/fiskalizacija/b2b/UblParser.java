@@ -203,20 +203,19 @@ public final class UblParser {
     }
 
     private static DokumentUkupanIznos ukupanIznos(Citac c, Element root) {
+        var iznosi = c.cvorovi(root, "cac:TaxTotal/cbc:TaxAmount[@currencyID = ../../cbc:DocumentCurrencyCode]");
         BigDecimal pdv = null;
-        for (String putanja : new String[]{"cac:TaxTotal[cbc:TaxAmount/@currencyID = ../cbc:DocumentCurrencyCode]/cbc:TaxAmount",
-                "cac:TaxTotal[cac:TaxSubtotal]/cbc:TaxAmount", "cac:TaxTotal/cbc:TaxAmount"}) {
-            pdv = c.broj(root, putanja, "BT-110 ukupni PDV", false);
-            if (pdv != null) {
-                break;
-            }
+        if (iznosi.size() == 1) {
+            pdv = c.broj(iznosi.getFirst(), ".", "BT-110 ukupni PDV", true);
+        } else {
+            c.greske.add("Očekuje se točno jedan BT-110 ukupni PDV u valuti računa");
         }
         return new DokumentUkupanIznos(
                 c.broj(root, "cac:LegalMonetaryTotal/cbc:LineExtensionAmount", "BT-106 zbroj neto iznosa stavki", true),
                 c.broj(root, "cac:LegalMonetaryTotal/cbc:AllowanceTotalAmount", "BT-107", false),
                 c.broj(root, "cac:LegalMonetaryTotal/cbc:ChargeTotalAmount", "BT-108", false),
                 c.broj(root, "cac:LegalMonetaryTotal/cbc:TaxExclusiveAmount", "BT-109 iznos bez PDV-a", true),
-                pdv == null ? BigDecimal.ZERO : pdv,
+                pdv,
                 c.broj(root, "cac:LegalMonetaryTotal/cbc:TaxInclusiveAmount", "BT-112 iznos s PDV-om", true),
                 c.broj(root, "cac:LegalMonetaryTotal/cbc:PrepaidAmount", "BT-113", false),
                 c.broj(root, "cac:LegalMonetaryTotal/cbc:PayableAmount", "BT-115 iznos za plaćanje", true));
@@ -428,9 +427,13 @@ public final class UblParser {
          */
         String oib(Node grupa, String btCompanyId, String btEndpointId) {
             String companyId = tekst(grupa, "cac:Party/cac:PartyTaxScheme/cbc:CompanyID");
-            String izCompanyId = companyId != null && companyId.startsWith("HR") ? companyId.substring(2) : null;
-            if (Oib.ispravan(izCompanyId)) {
-                return izCompanyId;
+            if (companyId != null && companyId.startsWith("HR")) {
+                String oib = companyId.substring(2);
+                if (!Oib.ispravan(oib)) {
+                    greske.add("Neispravan OIB u " + btCompanyId);
+                    return null;
+                }
+                return oib;
             }
             String endpoint = tekst(grupa, "cac:Party/cbc:EndpointID[@schemeID='9934']");
             if (endpoint != null) {
@@ -438,10 +441,6 @@ public final class UblParser {
                     greske.add("Neispravan OIB u " + btEndpointId + ": '" + endpoint + "'");
                 }
                 return endpoint;
-            }
-            if (izCompanyId != null && izCompanyId.matches("\\d{11}")) {
-                greske.add("Neispravan OIB u " + btCompanyId + ": '" + companyId + "'");
-                return izCompanyId;
             }
             greske.add("OIB nije pronađen ni u " + btCompanyId + " (CompanyID s HR prefiksom) ni u "
                     + btEndpointId + " (EndpointID sa schemeID 9934)");

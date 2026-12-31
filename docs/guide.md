@@ -94,6 +94,8 @@ List<String> ovlasteni = client.ovlastenjaFiskalizacije("12345678903").ovlasteni
 
 ## Received eRačun
 
+The parser requires exactly one VAT total (BT-110) in the invoice currency. A valid endpoint ID cannot override an invalid Croatian OIB in CompanyID.
+
 For invoices you don't control there is lenient parsing: errors are collected and fields that could not be read
 stay `null`.
 
