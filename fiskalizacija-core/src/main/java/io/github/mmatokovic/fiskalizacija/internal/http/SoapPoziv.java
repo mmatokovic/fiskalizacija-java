@@ -32,7 +32,9 @@ public final class SoapPoziv {
     private SoapPoziv() {
     }
 
-    public record Odgovor(int status, String tijelo) {
+    public record Odgovor(
+            int status,
+            String tijelo) {
     }
 
     /** Nova SOAP omotnica; vraća njezin prazni {@code Body}. */

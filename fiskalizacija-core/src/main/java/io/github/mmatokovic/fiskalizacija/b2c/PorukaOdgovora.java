@@ -6,7 +6,9 @@ package io.github.mmatokovic.fiskalizacija.b2c;
  * @param sifraPoruke šifra u obliku {@code pXXX}
  * @param poruka      opis
  */
-public record PorukaOdgovora(String sifraPoruke, String poruka) {
+public record PorukaOdgovora(
+        String sifraPoruke,
+        String poruka) {
 
     @Override
     public String toString() {

@@ -32,6 +32,9 @@ The library follows the official sources, which are the documentation for its de
   `io.github.mmatokovic.fiskalizacija.eracun` and `fiskalizacija-spring-boot-starter` adds
   `io.github.mmatokovic.fiskalizacija.spring`. Everything else goes in `io.github.mmatokovic.fiskalizacija.internal`, which
   `module-info.java` does not export.
+- Put each record component on its own line, including in nested records. Use the existing eight-space
+  continuation indent. CI checks the layout with the JDK parser. Run
+  `java .github/scripts/CheckRecordLayout.java $(git ls-files '*.java')` locally.
 - Write javadoc where it tells the reader something the signature does not. Doclint checks syntax and references.
 - Domain names (classes, fields, methods) stay in Croatian and follow the official XSD and specification terms.
 - Every behaviour change comes with a test, preferably against an official Porezna uprava example in

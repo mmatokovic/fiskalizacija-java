@@ -25,6 +25,9 @@ jobs:
           distribution: temurin
           java-version: ${{ matrix.java }}
           cache: maven
+      - name: Check record component layout
+        if: matrix.java == 21
+        run: java .github/scripts/CheckRecordLayout.java $(git ls-files '*.java')
       - run: ./mvnw -B -ntp clean verify
       - name: Check JDK-only core bytecode
         run: jdeps --list-deps fiskalizacija-core/target/fiskalizacija-core-*-SNAPSHOT.jar

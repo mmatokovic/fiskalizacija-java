@@ -4,7 +4,11 @@ import java.math.BigDecimal;
 import java.util.Objects;
 
 /** Ostali porez, npr. porez na luksuz. */
-public record PorezOstalo(String naziv, BigDecimal stopa, BigDecimal osnovica, BigDecimal iznos) {
+public record PorezOstalo(
+        String naziv,
+        BigDecimal stopa,
+        BigDecimal osnovica,
+        BigDecimal iznos) {
 
     public PorezOstalo {
         Objects.requireNonNull(naziv, "naziv");

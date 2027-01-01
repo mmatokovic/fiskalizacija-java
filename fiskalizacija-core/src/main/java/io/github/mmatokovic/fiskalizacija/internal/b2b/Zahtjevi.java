@@ -40,7 +40,10 @@ public final class Zahtjevi {
     }
 
     /** Nepotpisani zahtjev: dokument je cijela SOAP omotnica, {@code element} je tijelo koje se potpisuje. */
-    public record Zahtjev(Document dokument, Element element, String id) {
+    public record Zahtjev(
+            Document dokument,
+            Element element,
+            String id) {
     }
 
     public static Zahtjev evidentirajERacun(VrstaERacuna vrsta, List<Racun> racuni, Clock sat) {

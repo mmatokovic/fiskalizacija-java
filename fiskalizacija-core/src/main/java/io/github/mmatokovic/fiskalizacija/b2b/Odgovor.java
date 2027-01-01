@@ -7,5 +7,8 @@ package io.github.mmatokovic.fiskalizacija.b2b;
  * @param prihvacenZahtjev je li zahtjev prihvaćen
  * @param greska           greška, ili {@code null}
  */
-public record Odgovor(String idZahtjeva, boolean prihvacenZahtjev, Greska greska) {
+public record Odgovor(
+        String idZahtjeva,
+        boolean prihvacenZahtjev,
+        Greska greska) {
 }

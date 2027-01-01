@@ -3,7 +3,10 @@ package io.github.mmatokovic.fiskalizacija.b2c;
 import java.util.Objects;
 
 /** Radno vrijeme jednog poslovnog prostora u {@link B2cClient#prijaviRadnoVrijemeZaPoslovnice}: redovno ili iznimka. */
-public record Poslovnica(String oznPosPr, Redovno redovno, Iznimka iznimka) {
+public record Poslovnica(
+        String oznPosPr,
+        Redovno redovno,
+        Iznimka iznimka) {
 
     public Poslovnica {
         Objects.requireNonNull(oznPosPr, "oznPosPr");

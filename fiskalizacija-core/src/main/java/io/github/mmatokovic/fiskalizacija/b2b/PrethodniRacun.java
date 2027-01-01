@@ -8,5 +8,7 @@ import java.time.LocalDate;
  * @param brojDokumenta  broj prethodnog računa (BT-25)
  * @param datumIzdavanja datum izdavanja prethodnog računa (BT-26)
  */
-public record PrethodniRacun(String brojDokumenta, LocalDate datumIzdavanja) {
+public record PrethodniRacun(
+        String brojDokumenta,
+        LocalDate datumIzdavanja) {
 }

@@ -9,7 +9,12 @@ package io.github.mmatokovic.fiskalizacija.eracun;
  * @param lokacija XPath ili redak u dokumentu, ili {@code null}
  * @param sloj     sloj validacije koji je proizveo nalaz
  */
-public record Nalaz(Razina razina, String pravilo, String poruka, String lokacija, Sloj sloj) {
+public record Nalaz(
+        Razina razina,
+        String pravilo,
+        String poruka,
+        String lokacija,
+        Sloj sloj) {
 
     public Nalaz(Razina razina, String pravilo, String poruka, String lokacija) {
         this(razina, pravilo, poruka, lokacija, Sloj.NEPOZNAT);
