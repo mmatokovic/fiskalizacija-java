@@ -34,7 +34,7 @@ The library follows the official sources, which are the documentation for its de
   `module-info.java` does not export.
 - Put each record component on its own line, including in nested records. Use the existing eight-space
   continuation indent. CI checks the layout with the JDK parser. Run
-  `java .github/scripts/CheckRecordLayout.java $(git ls-files '*.java')` locally.
+  `git ls-files -z '*.java' | xargs -0 java .github/scripts/CheckRecordLayout.java` locally.
 - Write javadoc where it tells the reader something the signature does not. Doclint checks syntax and references.
 - Domain names (classes, fields, methods) stay in Croatian and follow the official XSD and specification terms.
 - Every behaviour change comes with a test, preferably against an official Porezna uprava example in
