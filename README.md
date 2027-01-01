@@ -36,9 +36,13 @@ and for the next release (0.3.0); Java 17 users should stay on 0.2.0.
 Before 1.0.0, minor releases may change the public API.
 See the [1.x compatibility policy](CONTRIBUTING.md#compatibility-policy-for-1x). The installation snippets below use the latest published release.
 
-> **Validation limits.** The validator uses HR CIUS 1.0.4. Passing `HR-BR-25` alone does not confirm that a KPD
+> **Validation limits.** On `main`, invoices and credit notes issued from 1 January 2027 receive XSD and EN
+> checks only. The outcome is `NEPOTPUN` unless a check fails. Earlier dates use HR CIUS 1.0.4.
+> Passing `HR-BR-25` alone does not confirm that a KPD
 > code is valid on the invoice date. For invoices from 1 January 2027, review your mappings and apply the
 > [updated official rules](https://porezna.gov.hr/fiskalizacija/bezgotovinski-racuni/eracun).
+
+On `main`, [generate a rejection response](docs/guide.md#rejection-response) for the seller with `UblOdgovor`.
 
 Release 0.3.0 will wait for PHIVE to publish HR CIUS 1.0.5 support and for the SDK to pass
 [issue-date regression tests](CONTRIBUTING.md#release-readiness).

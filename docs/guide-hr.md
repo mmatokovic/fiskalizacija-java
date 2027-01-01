@@ -9,7 +9,8 @@ Za [čitanje UBL računa](../README.md#quick-start) dovoljan je `fiskalizacija-c
 Za [validaciju eRačuna](#primjeri) koristite `fiskalizacija-eracun`, koji uključuje osnovni modul.
 Oba primjera možete pokrenuti bez certifikata i mrežnog poziva.
 
-> **Ograničenja validacije.** Validator koristi HR CIUS 1.0.4. Prolaz pravila `HR-BR-25` sam po sebi ne potvrđuje
+> **Ograničenja validacije.** Na grani `main` za datume izdavanja od 1. siječnja 2027. provode se samo
+> XSD i EN provjere. Za ranije datume primjenjuje se HR CIUS 1.0.4. Prolaz pravila `HR-BR-25` sam po sebi ne potvrđuje
 > valjanost KPD oznake na datum izdavanja računa. Za račune od 1. siječnja 2027. provjerite oznake artikala
 > i primijenite [ažurirana službena pravila](https://porezna.gov.hr/fiskalizacija/bezgotovinski-racuni/eracun).
 
@@ -249,13 +250,27 @@ Za svaki dokument izradite novi `UblGenerator.za(racun)`, odaberite opcije i poz
 | --- | --- |
 | Neoporezivo (O), obračun po naplati | `neoporezivo(razlog)`, `obracunPoNaplati()` |
 | Predujam (386), storno (384) | `predujam()`, `stornoPredujma(prethodni)`. Oba dokumenta imaju iznos za plaćanje nula. Za storno koristite negativne količine. |
-| Odobrenje (381), konačni račun (380) | `odobrenje(prethodni)`, `konacniRacun(prethodni, predujam)`. Navedite jedan `PrethodniRacun` s brojem i datumom izdavanja. |
+| Odobrenje (381), konačni račun (380) | `odobrenje(prethodni)`, `konacniRacun(prethodni, predujam)`. Dodatne reference navedite s `prethodniRacun(referenca)`. |
 | Popusti i troškovi | `popust`, `trosak` na dokumentima S/Z ili `popustStavke`, `trosakStavke` s brojem retka od 1 |
-| Posebna naknada na dokumentima S/Z | Odaberite jednu od metoda `neoporezivaNaknada`, `povratnaNaknada`, `porezNaPotrosnju` ili `leasing`. Za zasebnu stavku koristite `povratnaNaknadaNaStavci`. |
+| Posebne naknade na dokumentima S/Z | Kombinirajte `neoporezivaNaknada`, `povratnaNaknada` i `porezNaPotrosnju`. Za PPMV koristite `leasing`, a za jednu zasebnu stavku `povratnaNaknadaNaStavci`. |
 | Dodatni podaci | `poslovnaJedinicaPrimatelja`, `narudzbenica`, `ugovor`, `razdoblje`, `prilog` |
 
 Testovi generatora zapisuju XML u `fiskalizacija-eracun/target/ubl`. Koriste ispravljene OIB-e,
 datume iz 2026. za HR CIUS 1.0.4 i oglednu oznaku KPD koja nedostaje u primjeru leasinga.
+
+### Aplikacijski odgovor o odbijanju
+
+Na grani `main` kupac može izraditi [aplikacijski odgovor](https://porezna.gov.hr/fiskalizacija/api/dokumenti/206)
+za izdavatelja koristeći isti objekt `Odbijanje` kao za prijavu CIS-u. Neobvezni četvrti argument
+je šifra poslovne jedinice izdavatelja. Dostava i prijava putem `B2bClient.evidentirajOdbijanje` obavljaju se zasebno.
+`ERacunValidator` prihvaća samo Invoice i CreditNote.
+
+```java
+var odbijanje = new Odbijanje("123-1-1", LocalDate.of(2026, 7, 10),
+        "12345678903", "11111111119", LocalDate.of(2026, 7, 13),
+        VrstaRazlogaOdbijanja.U, "Pogrešan iznos PDV-a");
+byte[] odgovor = UblOdgovor.odbij("789", LocalTime.of(15, 14, 35), odbijanje);
+```
 
 ## Rezultati validacije
 
@@ -264,7 +279,9 @@ Tolerantno čitanje bilježi greške i ostavlja sporne iznose praznima. Zaseban 
 Za cjelovitu provjeru koristite validator. Za svaki dokument čitajte `verzijaHrPravila()` iz rezultata.
 `Iznosi.izracunaj` ne uključuje popuste, troškove i posebno zaokruživanje na razini dokumenta.
 
-SDK trenutačno koristi HR CIUS 1.0.4. Za izdanje 0.3.0 čekamo da PHIVE objavi pravila 1.0.5.
+Na grani `main` za datume izdavanja od 1. siječnja 2027. provode se samo XSD i EN provjere.
+Verzija HR pravila je `null`, a rezultat uključuje upozorenje. Ishod je `NEPOTPUN` ako nema
+grešaka, inače je `NEISPRAVAN`. Za izdanje 0.3.0 čekamo da PHIVE objavi pravila 1.0.5.
 Zatim ćemo testovima potvrditi da se na račune i odobrenja izdane do 31. prosinca 2026. primjenjuje
 verzija 1.0.4, a od 1. siječnja 2027. verzija 1.0.5.
 

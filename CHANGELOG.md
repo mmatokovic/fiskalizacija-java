@@ -7,7 +7,13 @@ between minor versions.
 
 ## [Unreleased]
 
+### Fixed
+- Documents issued from 1 January 2027 skip HR CIUS 1.0.4. Until the matching rules are available,
+  XSD and EN errors still fail validation and other results are incomplete.
+
 ### Added
+- `UblOdgovor.odbij` creates a Croatian UBL ApplicationResponse from an existing `Odbijanje`.
+- `UblGenerator` supports multiple previous invoice references and multiple special charges.
 - `UblGenerator` supports reverse charge (AE), out-of-scope supplies (O), cash accounting,
   advances, reversals, final invoices and credit notes.
 - `UblGenerator.za` supports line and document allowances and charges, Croatian fees,

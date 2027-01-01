@@ -241,13 +241,27 @@ Create a fresh `UblGenerator.za(racun)` per document, chain options and call `ge
 | --- | --- |
 | Out of scope (O), cash accounting | `neoporezivo(razlog)`, `obracunPoNaplati()` |
 | Advance (386), reversal (384) | `predujam()`, `stornoPredujma(prethodni)`. Both are fully paid. Use negative quantities for reversals. |
-| Credit note (381), final invoice (380) | `odobrenje(prethodni)`, `konacniRacun(prethodni, predujam)`. Supply one `PrethodniRacun` with number and issue date. |
+| Credit note (381), final invoice (380) | `odobrenje(prethodni)`, `konacniRacun(prethodni, predujam)`. Add further references with `prethodniRacun(referenca)`. |
 | Allowances and charges | `popust`, `trosak` on S/Z documents or `popustStavke`, `trosakStavke` with a one-based line number |
-| Special charge on S/Z documents | Choose one of `neoporezivaNaknada`, `povratnaNaknada`, `porezNaPotrosnju` or `leasing`. Use `povratnaNaknadaNaStavci` for a separate line. |
+| Special charges on S/Z documents | Combine `neoporezivaNaknada`, `povratnaNaknada` and `porezNaPotrosnju`. Use `leasing` for PPMV and `povratnaNaknadaNaStavci` for one separate line. |
 | Additional data | `poslovnaJedinicaPrimatelja`, `narudzbenica`, `ugovor`, `razdoblje`, `prilog` |
 
 The generator tests write XML to `fiskalizacija-eracun/target/ubl`. They use corrected OIBs,
 2026 dates for HR CIUS 1.0.4 and a sample KPD code missing from the leasing fixture.
+
+### Rejection response
+
+On `main`, the buyer can generate a [Croatian ApplicationResponse](https://porezna.gov.hr/fiskalizacija/api/dokumenti/206)
+for the seller using the same `Odbijanje` as for CIS reporting. The fourth argument, if supplied,
+is the seller's business unit code. Delivery and `B2bClient.evidentirajOdbijanje` are separate calls.
+`ERacunValidator` accepts Invoice and CreditNote only.
+
+```java
+var odbijanje = new Odbijanje("123-1-1", LocalDate.of(2026, 7, 10),
+        "12345678903", "11111111119", LocalDate.of(2026, 7, 13),
+        VrstaRazlogaOdbijanja.U, "Pogrešan iznos PDV-a");
+byte[] odgovor = UblOdgovor.odbij("789", LocalTime.of(15, 14, 35), odbijanje);
+```
 
 ## Validation results
 
@@ -256,7 +270,9 @@ Tolerant reading records errors and leaves affected amounts null. A separate acc
 Use the validator for full rule checks. Read `verzijaHrPravila()` from the result for each document.
 `Iznosi.izracunaj` excludes document-level allowances, charges and separate payable rounding.
 
-The SDK currently uses HR CIUS 1.0.4. Release 0.3.0 will wait for PHIVE to publish 1.0.5 and for
+On `main`, issue dates from 1 January 2027 use XSD and EN checks only. The result has a null HR version
+and an HR warning. The outcome is `NEPOTPUN` unless errors make it `NEISPRAVAN`.
+Release 0.3.0 will wait for PHIVE to publish 1.0.5 and for
 tests to confirm that invoices and credit notes issued before 1 January 2027 still use 1.0.4,
 while those issued on or after that date use 1.0.5.
 
