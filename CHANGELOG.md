@@ -9,7 +9,8 @@ between minor versions.
 
 ### Added
 - `UblGenerator` in `fiskalizacija-eracun` creates unsigned UBL 2.1 invoices for domestic
-  EUR credit transfers with 5%, 13% or 25% VAT.
+  EUR credit transfers with 5%, 13% or 25% VAT. Sellers outside the VAT system can use
+  `generirajZaIzdavateljaIzvanPdv` to include the `HRFISK20Data` extension.
 - `B2cClient.provjeriRacun` returns a dedicated `RezultatProvjere` for TEST checks. The original
   `provjera` method still exposes the raw response. Blank codes and repeated v100 are rejected.
 - `Potpisivac.izP12` accepts a private key alias for both paths and streams.

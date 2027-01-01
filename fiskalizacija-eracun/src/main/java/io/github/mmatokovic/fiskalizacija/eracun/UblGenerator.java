@@ -1,6 +1,13 @@
 package io.github.mmatokovic.fiskalizacija.eracun;
 
-import com.helger.ubl21.UBL21Marshaller;
+import com.helger.hrubl.HrUblMarshaller;
+import hr.gov.mfin.schema.xsd.hrextensionaggregatecomponents_1.HRFISK20DataType;
+import hr.gov.mfin.schema.xsd.hrextensionaggregatecomponents_1.HRMonetaryTotalType;
+import hr.gov.mfin.schema.xsd.hrextensionaggregatecomponents_1.HRTaxCategoryType;
+import hr.gov.mfin.schema.xsd.hrextensionaggregatecomponents_1.HRTaxSchemeType;
+import hr.gov.mfin.schema.xsd.hrextensionaggregatecomponents_1.HRTaxSubtotalType;
+import hr.gov.mfin.schema.xsd.hrextensionaggregatecomponents_1.HRTaxTotalType;
+import hr.gov.mfin.schema.xsd.hrextensionaggregatecomponents_1.OutOfScopeOfVATAmountType;
 import oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_21.AddressType;
 import oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_21.CommodityClassificationType;
 import oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_21.ContactType;
@@ -22,7 +29,12 @@ import oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_21.Tax
 import oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_21.TaxSubtotalType;
 import oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_21.TaxTotalType;
 import oasis.names.specification.ubl.schema.xsd.commonbasiccomponents_21.InstructionNoteType;
+import oasis.names.specification.ubl.schema.xsd.commonbasiccomponents_21.NameType;
 import oasis.names.specification.ubl.schema.xsd.commonbasiccomponents_21.PaymentIDType;
+import oasis.names.specification.ubl.schema.xsd.commonbasiccomponents_21.TaxExemptionReasonType;
+import oasis.names.specification.ubl.schema.xsd.commonextensioncomponents_21.ExtensionContentType;
+import oasis.names.specification.ubl.schema.xsd.commonextensioncomponents_21.UBLExtensionType;
+import oasis.names.specification.ubl.schema.xsd.commonextensioncomponents_21.UBLExtensionsType;
 import oasis.names.specification.ubl.schema.xsd.invoice_21.InvoiceType;
 
 import java.math.BigDecimal;
@@ -42,6 +54,20 @@ public final class UblGenerator {
      * Poslovna pravila provjerite zasebno s {@link ERacunValidator#validiraj(byte[])}.
      */
     public static byte[] generiraj(ERacun racun) {
+        return izradi(racun, null);
+    }
+
+    /**
+     * Izdavatelj izvan sustava PDV-a (FRE). Sve stavke moraju biti kategorije E
+     * s istim razlogom oslobođenja (BT-120).
+     */
+    public static byte[] generirajZaIzdavateljaIzvanPdv(ERacun racun, String razlogOslobodenja) {
+        ERacun.obvezan(razlogOslobodenja, "Razlog oslobođenja");
+        return izradi(racun, razlogOslobodenja);
+    }
+
+    private static byte[] izradi(ERacun racun, String razlog) {
+        boolean izvanPdv = razlog != null;
         var iznosi = Iznosi.izracunaj(racun.stavke(), null);
         var dokument = new InvoiceType();
         dokument.setCustomizationID(PROFIL);
@@ -57,11 +83,11 @@ public final class UblGenerator {
         kontakt.setID(racun.operater().oib());
         kontakt.setName(racun.operater().oznaka());
         var izdavatelj = new SupplierPartyType();
-        izdavatelj.setParty(stranka(racun.izdavatelj()));
+        izdavatelj.setParty(stranka(racun.izdavatelj(), izvanPdv));
         izdavatelj.setSellerContact(kontakt);
         dokument.setAccountingSupplierParty(izdavatelj);
         var primatelj = new CustomerPartyType();
-        primatelj.setParty(stranka(racun.primatelj()));
+        primatelj.setParty(stranka(racun.primatelj(), false));
         dokument.setAccountingCustomerParty(primatelj);
 
         if (racun.datumIsporuke() != null) {
@@ -72,19 +98,22 @@ public final class UblGenerator {
         dokument.addPaymentMeans(placanje(racun.placanje()));
         int redniBroj = 1;
         for (var stavka : racun.stavke()) {
-            dokument.addInvoiceLine(stavka(redniBroj++, stavka));
+            dokument.addInvoiceLine(stavka(redniBroj++, stavka, razlog));
         }
-        dokument.addTaxTotal(pdv(iznosi));
+        dokument.addTaxTotal(pdv(iznosi, razlog));
         dokument.setLegalMonetaryTotal(ukupno(iznosi));
+        if (izvanPdv) {
+            dokument.setUBLExtensions(prosirenjeIzvanPdv(dokument));
+        }
 
-        byte[] xml = UBL21Marshaller.invoice().getAsBytes(dokument);
+        byte[] xml = HrUblMarshaller.invoice().getAsBytes(dokument);
         if (xml == null) {
             throw new IllegalStateException("Serijalizacija UBL računa nije uspjela");
         }
         return xml;
     }
 
-    private static PartyType stranka(ERacun.Stranka s) {
+    private static PartyType stranka(ERacun.Stranka s, boolean izvanPdv) {
         var stranka = new PartyType();
         stranka.setEndpointID(s.oib()).setSchemeID("9934");
         var adresa = new AddressType();
@@ -97,11 +126,14 @@ public final class UblGenerator {
         stranka.setPostalAddress(adresa);
 
         var porez = new PartyTaxSchemeType();
-        porez.setCompanyID("HR" + s.oib());
-        porez.setTaxScheme(shema());
+        porez.setCompanyID(izvanPdv ? s.oib() : "HR" + s.oib());
+        porez.setTaxScheme(shema(izvanPdv ? "FRE" : "VAT"));
         stranka.addPartyTaxScheme(porez);
         var subjekt = new PartyLegalEntityType();
         subjekt.setRegistrationName(s.naziv());
+        if (izvanPdv) {
+            subjekt.setCompanyID(s.oib());
+        }
         if (s.pravniPodaci() != null) {
             subjekt.setCompanyLegalForm(s.pravniPodaci());
         }
@@ -124,11 +156,14 @@ public final class UblGenerator {
         return placanje;
     }
 
-    private static InvoiceLineType stavka(int broj, StavkaRacuna s) {
+    private static InvoiceLineType stavka(int broj, StavkaRacuna s, String razlog) {
         ERacun.obvezan(s.naziv(), "Naziv stavke");
         ERacun.obvezan(s.jedinicaMjere(), "Jedinica mjere");
         ERacun.obvezan(s.kpd(), "KPD");
-        if (s.kategorija() != KategorijaPdv.S || !STOPE.contains(s.stopa().stripTrailingZeros())) {
+        if (razlog != null && s.kategorija() != KategorijaPdv.E) {
+            throw new IllegalArgumentException("Izdavatelj izvan sustava PDV-a zahtijeva kategoriju E");
+        }
+        if (razlog == null && (s.kategorija() != KategorijaPdv.S || !STOPE.contains(s.stopa().stripTrailingZeros()))) {
             throw new IllegalArgumentException("Podržana je samo kategorija S sa stopom 5, 13 ili 25 %");
         }
         var stavka = new InvoiceLineType();
@@ -141,8 +176,8 @@ public final class UblGenerator {
         var klasifikacija = new CommodityClassificationType();
         klasifikacija.setItemClassificationCode(s.kpd()).setListID("CG");
         artikl.addCommodityClassification(klasifikacija);
-        var kategorija = kategorija(s.stopa());
-        kategorija.setName("HR:PDV" + s.stopa().intValueExact());
+        var kategorija = kategorija(s.kategorija(), s.stopa(), razlog);
+        kategorija.setName(razlog != null ? "HR:E" : "HR:PDV" + s.stopa().intValueExact());
         artikl.addClassifiedTaxCategory(kategorija);
         stavka.setItem(artikl);
 
@@ -153,31 +188,78 @@ public final class UblGenerator {
         return stavka;
     }
 
-    private static TaxSchemeType shema() {
+    private static TaxSchemeType shema(String oznaka) {
         var shema = new TaxSchemeType();
-        shema.setID("VAT");
+        shema.setID(oznaka);
         return shema;
     }
 
-    private static TaxCategoryType kategorija(BigDecimal stopa) {
+    private static TaxCategoryType kategorija(KategorijaPdv oznaka, BigDecimal stopa, String razlog) {
         var kategorija = new TaxCategoryType();
-        kategorija.setID("S");
+        kategorija.setID(oznaka.name());
         kategorija.setPercent(stopa);
-        kategorija.setTaxScheme(shema());
+        if (razlog != null) {
+            kategorija.addTaxExemptionReason(new TaxExemptionReasonType(razlog));
+        }
+        kategorija.setTaxScheme(shema("VAT"));
         return kategorija;
     }
 
-    private static TaxTotalType pdv(Iznosi iznosi) {
+    private static TaxTotalType pdv(Iznosi iznosi, String razlog) {
         var pdv = new TaxTotalType();
         pdv.setTaxAmount(iznosi.pdv()).setCurrencyID("EUR");
         for (var p : iznosi.pdvPoStopama()) {
             var dio = new TaxSubtotalType();
             dio.setTaxableAmount(p.osnovica()).setCurrencyID("EUR");
             dio.setTaxAmount(p.iznos()).setCurrencyID("EUR");
-            dio.setTaxCategory(kategorija(p.stopa()));
+            dio.setTaxCategory(kategorija(p.kategorija(), p.stopa(), razlog));
             pdv.addTaxSubtotal(dio);
         }
         return pdv;
+    }
+
+    private static UBLExtensionsType prosirenjeIzvanPdv(InvoiceType dokument) {
+        var pdv = dokument.getTaxTotal().getFirst();
+        var dio = pdv.getTaxSubtotal().getFirst();
+        var kategorija = dio.getTaxCategory();
+        var shema = new HRTaxSchemeType();
+        shema.setID(kategorija.getTaxScheme().getID());
+        var hrKategorija = new HRTaxCategoryType();
+        hrKategorija.setID(kategorija.getID());
+        hrKategorija.setName(new NameType("HR:E"));
+        hrKategorija.setPercent(kategorija.getPercent());
+        hrKategorija.setTaxExemptionReason(kategorija.getTaxExemptionReason());
+        hrKategorija.setHRTaxScheme(shema);
+
+        var hrDio = new HRTaxSubtotalType();
+        hrDio.setTaxableAmount(dio.getTaxableAmount());
+        hrDio.setTaxAmount(dio.getTaxAmount());
+        hrDio.setHRTaxCategory(hrKategorija);
+        var hrPdv = new HRTaxTotalType();
+        hrPdv.setTaxAmount(pdv.getTaxAmount());
+        hrPdv.addHRTaxSubtotal(hrDio);
+
+        var neoporezivo = new OutOfScopeOfVATAmountType();
+        neoporezivo.setValue(BigDecimal.ZERO.setScale(2));
+        neoporezivo.setCurrencyID("EUR");
+        var ukupno = new HRMonetaryTotalType();
+        ukupno.setTaxExclusiveAmount(dokument.getLegalMonetaryTotal().getTaxExclusiveAmount());
+        ukupno.setOutOfScopeOfVATAmount(neoporezivo);
+        var podaci = new HRFISK20DataType();
+        podaci.setHRTaxTotal(hrPdv);
+        podaci.setHRLegalMonetaryTotal(ukupno);
+
+        var xml = HrUblMarshaller.hrExtension().getAsDocument(podaci);
+        if (xml == null) {
+            throw new IllegalStateException("Serijalizacija proširenja HRFISK20Data nije uspjela");
+        }
+        var sadrzaj = new ExtensionContentType();
+        sadrzaj.setAny(xml.getDocumentElement());
+        var prosirenje = new UBLExtensionType();
+        prosirenje.setExtensionContent(sadrzaj);
+        var prosirenja = new UBLExtensionsType();
+        prosirenja.addUBLExtension(prosirenje);
+        return prosirenja;
     }
 
     private static MonetaryTotalType ukupno(Iznosi iznosi) {

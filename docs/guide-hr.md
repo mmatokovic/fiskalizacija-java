@@ -196,6 +196,19 @@ if (rezultat.ispravan()) {
 }
 ```
 
+Za izdavatelja izvan sustava PDV-a i primatelja u sustavu PDV-a navedite odgovarajući razlog
+oslobođenja za sve stavke (kategorija E). Generator koristi OIB izdavatelja sa shemom `FRE`
+i upisuje razlog na svaku stavku, u raščlambu PDV-a i u proširenje `HRFISK20Data`.
+
+```java
+var usluga = new StavkaRacuna("Usluga", BigDecimal.ONE, "H87",
+        new BigDecimal("100.00"), null, KategorijaPdv.E, null, "62.20.20");
+var dokument = new ERacun("1-P1-1", LocalDate.of(2026, 12, 1), LocalTime.NOON,
+        LocalDate.of(2026, 12, 31), null, izdavatelj, primatelj, operater,
+        new ERacun.Placanje(iban, null, null), List.of(usluga));
+byte[] xml = UblGenerator.generirajZaIzdavateljaIzvanPdv(dokument, razlogOslobodenja);
+```
+
 ## Rezultati validacije
 
 `UblParser` preslikava polja. Traži jedan BT-5 i provjerava currencyID i decimalni zapis prenesenih iznosa.

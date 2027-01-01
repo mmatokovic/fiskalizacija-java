@@ -188,6 +188,19 @@ if (rezultat.ispravan()) {
 }
 ```
 
+For a seller outside the VAT system and a VAT-registered buyer, supply the applicable exemption
+reason for all lines (category E). The generator uses the seller's OIB with scheme `FRE` and writes
+the reason to each line, the VAT breakdown and the `HRFISK20Data` extension.
+
+```java
+var usluga = new StavkaRacuna("Usluga", BigDecimal.ONE, "H87",
+        new BigDecimal("100.00"), null, KategorijaPdv.E, null, "62.20.20");
+var dokument = new ERacun("1-P1-1", LocalDate.of(2026, 12, 1), LocalTime.NOON,
+        LocalDate.of(2026, 12, 31), null, izdavatelj, primatelj, operater,
+        new ERacun.Placanje(iban, null, null), List.of(usluga));
+byte[] xml = UblGenerator.generirajZaIzdavateljaIzvanPdv(dokument, razlogOslobodenja);
+```
+
 ## Validation results
 
 `UblParser` maps fields. It requires one BT-5 and checks currencyID and decimal syntax for mapped amounts.

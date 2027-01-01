@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Domaći račun u eurima za dvije stranke u sustavu PDV-a (P1, 380).
+ * Domaći račun u eurima za primatelja u sustavu PDV-a (P1, 380).
  * Datum isporuke može biti {@code null}. Stavke su bez popusta i dodatnih troškova.
  */
 public record ERacun(

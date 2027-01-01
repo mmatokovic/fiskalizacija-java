@@ -4,6 +4,7 @@ import io.github.mmatokovic.fiskalizacija.b2b.UblParser;
 import org.junit.jupiter.api.Test;
 
 import javax.xml.parsers.DocumentBuilderFactory;
+import javax.xml.xpath.XPathFactory;
 import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -22,17 +23,69 @@ class UblGeneratorTest {
                 BigDecimal.valueOf(25), "62.20.20");
         byte[] xml = UblGenerator.generiraj(racun(stavka));
 
-        var rezultat = ERacunValidator.validiraj(xml);
-        assertThat(rezultat.ishod()).as("%s", rezultat.nalazi()).isEqualTo(RezultatValidacije.Ishod.ISPRAVAN);
-        var primjer = Primjeri.primjer("eRacun_PDV25.xml").getBytes(StandardCharsets.UTF_8);
-        assertThat(UblParser.racun(xml)).usingRecursiveComparison()
-                .withComparatorForType(BigDecimal::compareTo, BigDecimal.class)
-                .isEqualTo(UblParser.racun(primjer));
+        provjeriPrimjer(xml, "eRacun_PDV25.xml");
 
         var dokument = DocumentBuilderFactory.newDefaultNSInstance().newDocumentBuilder().parse(new ByteArrayInputStream(xml));
         String cbc = "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2";
         assertThat(dokument.getElementsByTagNameNS(cbc, "IssueTime").item(0).getTextContent()).isEqualTo("12:00:00");
         assertThat(dokument.getElementsByTagNameNS(cbc, "PaymentID").item(0).getTextContent()).isEqualTo("HR00 123456");
+    }
+
+    @Test
+    void izdavateljIzvanPdv() throws Exception {
+        var stavka = new StavkaRacuna("Proizvod", BigDecimal.ONE, "H87", new BigDecimal("100.00"),
+                null, KategorijaPdv.E, null, "62.20.20");
+        byte[] xml = UblGenerator.generirajZaIzdavateljaIzvanPdv(racun(stavka), "Nije u sustavu PDV čl...");
+        provjeriPrimjer(xml, "eRacun_Nije_u_sustavu_PDV.xml");
+
+        var dokument = DocumentBuilderFactory.newDefaultNSInstance().newDocumentBuilder().parse(new ByteArrayInputStream(xml));
+        String hr = "urn:mfin.gov.hr:schema:xsd:HRExtensionAggregateComponents-1";
+        assertThat(dokument.getElementsByTagNameNS(hr, "HRFISK20Data").getLength()).isOne();
+        assertThat(dokument.getElementsByTagNameNS(hr, "OutOfScopeOfVATAmount").item(0).getTextContent()).isEqualTo("0.00");
+        var xpath = XPathFactory.newInstance().newXPath();
+        var izdavatelj = dokument.getElementsByTagNameNS("*", "AccountingSupplierParty").item(0);
+        assertThat(xpath.evaluate(".//*[local-name()='TaxScheme']/*[local-name()='ID']", izdavatelj))
+                .isEqualTo("FRE");
+        assertThat(xpath.evaluate(".//*[local-name()='PartyLegalEntity']/*[local-name()='CompanyID']", izdavatelj))
+                .isEqualTo("12345678903");
+    }
+
+    @Test
+    void izvanPdvZbrajaSveStavkeIPrenosiRazlog() {
+        var stavka = new StavkaRacuna("Usluga", BigDecimal.TWO, "H87", new BigDecimal("12.34"),
+                null, KategorijaPdv.E, BigDecimal.ZERO, "62.20.20");
+        String razlog = "Izdavatelj nije u sustavu PDV-a";
+        byte[] xml = UblGenerator.generirajZaIzdavateljaIzvanPdv(racun(stavka, stavka), razlog);
+        var rezultat = ERacunValidator.validiraj(xml);
+        assertThat(rezultat.ispravan()).as("%s", rezultat.nalazi()).isTrue();
+        var procitani = UblParser.racun(xml);
+        assertThat(procitani.raspodjelaPdv()).singleElement().satisfies(p -> {
+            assertThat(p.hrOznakaKategorijaPdv()).isEqualTo("HR:E");
+            assertThat(p.tekstRazlogaOslobodenja()).isEqualTo(razlog);
+            assertThat(p.oporeziviIznos()).isEqualByComparingTo("49.36");
+            assertThat(p.iznosPoreza()).isZero();
+        });
+        assertThat(procitani.ukupanIznos().iznosKojiDospijevaZaPlacanje()).isEqualByComparingTo("49.36");
+    }
+
+    @Test
+    void izvanPdvTraziRazlogIKategorijuEZaSveStavke() {
+        var e = new StavkaRacuna("Usluga", BigDecimal.ONE, "H87", BigDecimal.TEN,
+                null, KategorijaPdv.E, null, "62.20.20");
+        var s = StavkaRacuna.sPdv("Proizvod", BigDecimal.ONE, "H87", BigDecimal.TEN,
+                BigDecimal.valueOf(25), "62.20.20");
+        assertThatIllegalArgumentException().isThrownBy(() -> UblGenerator.generiraj(racun(e)));
+        assertThatIllegalArgumentException().isThrownBy(() -> UblGenerator.generirajZaIzdavateljaIzvanPdv(racun(e), " "));
+        assertThatIllegalArgumentException().isThrownBy(() -> UblGenerator.generirajZaIzdavateljaIzvanPdv(racun(e, s), "Razlog"));
+    }
+
+    private static void provjeriPrimjer(byte[] xml, String ime) {
+        var rezultat = ERacunValidator.validiraj(xml);
+        assertThat(rezultat.ishod()).as("%s", rezultat.nalazi()).isEqualTo(RezultatValidacije.Ishod.ISPRAVAN);
+        var primjer = Primjeri.primjer(ime).getBytes(StandardCharsets.UTF_8);
+        assertThat(UblParser.racun(xml)).usingRecursiveComparison()
+                .withComparatorForType(BigDecimal::compareTo, BigDecimal.class)
+                .isEqualTo(UblParser.racun(primjer));
     }
 
     @Test
