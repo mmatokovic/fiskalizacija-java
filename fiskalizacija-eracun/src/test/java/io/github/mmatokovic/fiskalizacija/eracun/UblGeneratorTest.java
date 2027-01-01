@@ -320,6 +320,23 @@ class UblGeneratorTest {
     }
 
     @Test
+    void viseNaknadaIReferenci() {
+        var prvi = new PrethodniRacun("1-1-1", LocalDate.of(2026, 9, 15));
+        var drugi = new PrethodniRacun("2-1-1", LocalDate.of(2026, 9, 20));
+        var generator = UblGenerator.za(standardniRacun()).prethodniRacun(prvi).prethodniRacun(drugi)
+                .povratnaNaknada(BigDecimal.ONE).povratnaNaknada(BigDecimal.TWO)
+                .porezNaPotrosnju(BigDecimal.valueOf(100), BigDecimal.valueOf(3));
+        assertThatIllegalArgumentException().isThrownBy(() -> generator.prethodniRacun(prvi));
+        var xml = generator.generiraj();
+        var rezultat = ERacunValidator.validiraj(xml);
+        assertThat(rezultat.ispravan()).as("%s", rezultat.nalazi()).isTrue();
+        var racun = UblParser.racun(xml);
+        assertThat(racun.prethodniRacuni()).containsExactly(prvi, drugi);
+        assertThat(racun.ukupanIznos().iznosSPdv()).isEqualByComparingTo("131.00");
+        assertThat(new String(xml, StandardCharsets.UTF_8)).contains("HR:POVNAK", "HR:PP", ">6.00<");
+    }
+
+    @Test
     void odbijaNeispravneKombinacije() {
         var racun = standardniRacun();
         var ref = new PrethodniRacun("1-1-1", LocalDate.of(2026, 10, 1));

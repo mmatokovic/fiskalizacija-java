@@ -2,25 +2,25 @@ package io.github.mmatokovic.fiskalizacija.eracun;
 
 import com.helger.hrubl.HrUblMarshaller;
 import io.github.mmatokovic.fiskalizacija.b2b.PrethodniRacun;
-import io.github.mmatokovic.fiskalizacija.eracun.Prilagodba.Naknada;
+import io.github.mmatokovic.fiskalizacija.internal.eracun.Prilagodba.Naknada;
+import io.github.mmatokovic.fiskalizacija.internal.eracun.Prilagodba;
+import io.github.mmatokovic.fiskalizacija.internal.eracun.UblDokumenti;
+import io.github.mmatokovic.fiskalizacija.internal.eracun.UblPorezi;
+import io.github.mmatokovic.fiskalizacija.internal.eracun.UblStavke;
+import oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_21.AttachmentType;
+import oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_21.BillingReferenceType;
+import oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_21.DeliveryType;
+import oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_21.DocumentReferenceType;
+import oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_21.InvoiceLineType;
+import oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_21.OrderReferenceType;
+import oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_21.PeriodType;
+import oasis.names.specification.ubl.schema.xsd.invoice_21.InvoiceType;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-
-import oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_21.AttachmentType;
-import oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_21.BillingReferenceType;
-import oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_21.CommodityClassificationType;
-import oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_21.DeliveryType;
-import oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_21.DocumentReferenceType;
-import oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_21.OrderReferenceType;
-import oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_21.InvoiceLineType;
-import oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_21.ItemType;
-import oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_21.PeriodType;
-import oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_21.PriceType;
-import oasis.names.specification.ubl.schema.xsd.invoice_21.InvoiceType;
 
 /** Izrada nepotpisanog dokumenta. Za svaki dokument koristite novu instancu iz {@link #za(ERacun)}. */
 public final class UblGenerator {
@@ -43,7 +43,7 @@ public final class UblGenerator {
 
     private final ERacun racun;
     private Vrsta vrsta = Vrsta.RACUN;
-    private PrethodniRacun prethodni;
+    private final List<PrethodniRacun> prethodniRacuni = new ArrayList<>();
     private BigDecimal placeno;
     private KategorijaPdv kategorija;
     private String razlog;
@@ -56,7 +56,7 @@ public final class UblGenerator {
     private PeriodType razdoblje;
     private final List<DocumentReferenceType> prilozi = new ArrayList<>();
     private final List<Prilagodba> prilagodbe = new ArrayList<>();
-    private Prilagodba naknada;
+    private Prilagodba povratnaNaknada;
     private StavkaRacuna povratna;
 
     private UblGenerator(ERacun racun) {
@@ -222,10 +222,10 @@ public final class UblGenerator {
 
     /** Dodaje zasebnu stavku kategorije E s oznakom HR:POVNAK. */
     public UblGenerator povratnaNaknadaNaStavci(StavkaRacuna stavka) {
-        if (stavka.kategorija() != KategorijaPdv.E || naknada != null) {
+        if (stavka.kategorija() != KategorijaPdv.E || povratna != null) {
             throw new IllegalArgumentException("Potrebna je jedna povratna naknada kategorije E");
         }
-        naknada = new Prilagodba(racun.stavke().size() + 1, true, stavka.neto(), "Povratna naknada",
+        povratnaNaknada = new Prilagodba(racun.stavke().size() + 1, true, stavka.neto(), "Povratna naknada",
                 BigDecimal.ZERO, Naknada.POVNAK, null, null);
         povratna = stavka;
         return this;
@@ -235,7 +235,7 @@ public final class UblGenerator {
         if (osnovica.signum() <= 0 || postotak.signum() <= 0) {
             throw new IllegalArgumentException("Osnovica i postotak moraju biti pozitivni");
         }
-        var iznos = Iznosi.centi(osnovica).multiply(postotak).movePointLeft(2)
+        var iznos = Prilagodba.centi(osnovica).multiply(postotak).movePointLeft(2)
                 .setScale(2, java.math.RoundingMode.HALF_UP);
         return naknada(Naknada.PP, iznos, "Porez na potrošnju", osnovica, postotak);
     }
@@ -248,11 +248,7 @@ public final class UblGenerator {
     }
 
     private UblGenerator naknada(Naknada vrsta, BigDecimal iznos, String naziv, BigDecimal osnovica, BigDecimal postotak) {
-        if (naknada != null) {
-            throw new IllegalStateException("Podržana je jedna posebna naknada po dokumentu");
-        }
-        naknada = new Prilagodba(0, true, iznos, naziv, BigDecimal.ZERO, vrsta, osnovica, postotak);
-        prilagodbe.add(naknada);
+        prilagodbe.add(new Prilagodba(0, true, iznos, naziv, BigDecimal.ZERO, vrsta, osnovica, postotak));
         return this;
     }
 
@@ -292,16 +288,25 @@ public final class UblGenerator {
 
     private UblGenerator vrsta(Vrsta nova, PrethodniRacun referenca) {
         provjeriVrstu();
+        prethodniRacun(referenca);
+        vrsta = nova;
+        return this;
+    }
+
+    /** Dodaje referencu BG-3 bez promjene vrste dokumenta. */
+    public UblGenerator prethodniRacun(PrethodniRacun referenca) {
         Objects.requireNonNull(referenca, "prethodni");
         ERacun.obvezan(referenca.brojDokumenta(), "Broj prethodnog računa");
         Objects.requireNonNull(referenca.datumIzdavanja(), "Datum prethodnog računa");
-        vrsta = nova;
-        prethodni = referenca;
+        if (prethodniRacuni.contains(referenca)) {
+            throw new IllegalArgumentException("Dvostruka referenca na prethodni račun");
+        }
+        prethodniRacuni.add(referenca);
         return this;
     }
 
     public byte[] generiraj() {
-        if (kategorija != null && (naknada != null || prilagodbe.stream().anyMatch(p -> p.redak() == 0))) {
+        if (kategorija != null && (povratna != null || prilagodbe.stream().anyMatch(p -> p.redak() == 0))) {
             throw new IllegalArgumentException("Popusti i troškovi dokumenta podržani su za kategorije S i Z");
         }
         var stavke = new ArrayList<>(racun.stavke());
@@ -352,7 +357,7 @@ public final class UblGenerator {
             dokument.addInvoicePeriod(razdoblje);
         }
         prilozi.forEach(dokument::addAdditionalDocumentReference);
-        if (prethodni != null) {
+        for (var prethodni : prethodniRacuni) {
             var referenca = new DocumentReferenceType();
             referenca.setID(prethodni.brojDokumenta());
             referenca.setIssueDate(prethodni.datumIzdavanja());
@@ -374,7 +379,7 @@ public final class UblGenerator {
             dokument.addInvoiceLine(stavka(redniBroj++, stavka));
         }
         prilagodbe.stream().filter(p -> p.redak() == 0).forEach(p -> dokument.addAllowanceCharge(p.ubl()));
-        new UblPorezi(prilagodbe, naknada).dodaj(dokument, iznosi, razlog, poNaplati);
+        new UblPorezi(prilagodbe, povratnaNaknada).dodaj(dokument, iznosi, razlog, poNaplati);
 
         byte[] xml = vrsta == Vrsta.ODOBRENJE
                 ? HrUblMarshaller.creditNote().getAsBytes(UblDokumenti.odobrenjeIz(dokument))
@@ -393,30 +398,9 @@ public final class UblGenerator {
         }
         boolean povratnaStavka = povratna != null && broj > racun.stavke().size();
         String oznaka = povratnaStavka ? Naknada.POVNAK.oznaka() : hrOznaka(s);
-        var stavka = new InvoiceLineType();
-        stavka.setID(Integer.toString(broj));
-        stavka.setInvoicedQuantity(s.kolicina()).setUnitCode(s.jedinicaMjere());
-        stavka.setLineExtensionAmount(Iznosi.neto(s, broj, prilagodbe)).setCurrencyID("EUR");
-        prilagodbe.stream().filter(p -> p.redak() == broj).forEach(p -> stavka.addAllowanceCharge(p.ubl()));
-
-        var artikl = new ItemType();
-        artikl.setName(s.naziv());
-        if (s.kpd() != null) {
-            var klasifikacija = new CommodityClassificationType();
-            klasifikacija.setItemClassificationCode(s.kpd()).setListID("CG");
-            artikl.addCommodityClassification(klasifikacija);
-        }
         String razlogStavke = s.kategorija() == KategorijaPdv.AE ? null : razlog;
-        var kategorija = UblPorezi.kategorija(s.kategorija(), s.stopa(), povratnaStavka ? naknada.opis() : razlogStavke);
-        kategorija.setName(oznaka);
-        artikl.addClassifiedTaxCategory(kategorija);
-        stavka.setItem(artikl);
-
-        var cijena = new PriceType();
-        cijena.setPriceAmount(s.cijena()).setCurrencyID("EUR");
-        cijena.setBaseQuantity(s.osnovnaKolicina()).setUnitCode(s.jedinicaMjere());
-        stavka.setPrice(cijena);
-        return stavka;
+        return UblStavke.stavka(broj, s, oznaka, povratnaStavka ? povratnaNaknada.opis() : razlogStavke,
+                Iznosi.neto(s, broj, prilagodbe), prilagodbe);
     }
 
     private String hrOznaka(StavkaRacuna stavka) {

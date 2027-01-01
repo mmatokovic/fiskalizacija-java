@@ -1,11 +1,13 @@
-package io.github.mmatokovic.fiskalizacija.eracun;
+package io.github.mmatokovic.fiskalizacija.internal.eracun;
 
+import io.github.mmatokovic.fiskalizacija.eracun.KategorijaPdv;
 import oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_21.AllowanceChargeType;
 import oasis.names.specification.ubl.schema.xsd.commonbasiccomponents_21.AllowanceChargeReasonType;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 
-record Prilagodba(
+public record Prilagodba(
         int redak,
         boolean trosak,
         BigDecimal iznos,
@@ -15,15 +17,25 @@ record Prilagodba(
         BigDecimal osnovica,
         BigDecimal postotak) {
 
-    Prilagodba {
-        ERacun.obvezan(razlog, "Razlog popusta ili troška");
-        iznos = Iznosi.centi(iznos);
+    public Prilagodba {
+        if (razlog == null || razlog.isBlank()) {
+            throw new IllegalArgumentException("Nedostaje razlog popusta ili troška");
+        }
+        iznos = centi(iznos);
         if (iznos.signum() <= 0) {
             throw new IllegalArgumentException("Iznos popusta ili troška mora biti pozitivan");
         }
     }
 
-    enum Naknada {
+    public static BigDecimal centi(BigDecimal iznos) {
+        try {
+            return iznos.setScale(2, RoundingMode.UNNECESSARY);
+        } catch (ArithmeticException e) {
+            throw new IllegalArgumentException("Iznos smije imati najviše dvije decimale: " + iznos.toPlainString(), e);
+        }
+    }
+
+    public enum Naknada {
         N("VAT"), POVNAK("OTH"), PP("LOC"), PPMV("CAR");
 
         final String shema;
@@ -32,27 +44,27 @@ record Prilagodba(
             this.shema = shema;
         }
 
-        String oznaka() {
+        public String oznaka() {
             return "HR:" + name();
         }
     }
 
-    String opis() {
+    public String opis() {
         return vrstaNaknade == null ? razlog : "#" + vrstaNaknade.oznaka() + "#" + razlog;
     }
 
-    BigDecimal promjena() {
+    public BigDecimal promjena() {
         return trosak ? iznos : iznos.negate();
     }
 
-    KategorijaPdv kategorija() {
+    public KategorijaPdv kategorija() {
         if (vrstaNaknade != null) {
             return KategorijaPdv.E;
         }
         return stopa.signum() == 0 ? KategorijaPdv.Z : KategorijaPdv.S;
     }
 
-    AllowanceChargeType ubl() {
+    public AllowanceChargeType ubl() {
         var prilagodba = new AllowanceChargeType();
         prilagodba.setChargeIndicator(trosak);
         prilagodba.addAllowanceChargeReason(new AllowanceChargeReasonType(opis()));

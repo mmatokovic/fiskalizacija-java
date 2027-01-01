@@ -1,4 +1,4 @@
-package io.github.mmatokovic.fiskalizacija.eracun;
+package io.github.mmatokovic.fiskalizacija.internal.eracun;
 
 import com.helger.hrubl.HrUblMarshaller;
 import hr.gov.mfin.schema.xsd.hrextensionaggregatecomponents_1.HRFISK20DataType;
@@ -9,11 +9,8 @@ import hr.gov.mfin.schema.xsd.hrextensionaggregatecomponents_1.HRTaxSchemeType;
 import hr.gov.mfin.schema.xsd.hrextensionaggregatecomponents_1.HRTaxSubtotalType;
 import hr.gov.mfin.schema.xsd.hrextensionaggregatecomponents_1.HRTaxTotalType;
 import hr.gov.mfin.schema.xsd.hrextensionaggregatecomponents_1.OutOfScopeOfVATAmountType;
-
-import java.math.BigDecimal;
-import java.util.List;
-import java.util.Set;
-
+import io.github.mmatokovic.fiskalizacija.eracun.Iznosi;
+import io.github.mmatokovic.fiskalizacija.eracun.KategorijaPdv;
 import oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_21.MonetaryTotalType;
 import oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_21.TaxCategoryType;
 import oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_21.TaxSchemeType;
@@ -23,24 +20,35 @@ import oasis.names.specification.ubl.schema.xsd.commonbasiccomponents_21.IDType;
 import oasis.names.specification.ubl.schema.xsd.commonbasiccomponents_21.NameType;
 import oasis.names.specification.ubl.schema.xsd.commonbasiccomponents_21.TaxExclusiveAmountType;
 import oasis.names.specification.ubl.schema.xsd.commonbasiccomponents_21.TaxExemptionReasonType;
+import oasis.names.specification.ubl.schema.xsd.commonbasiccomponents_21.TaxableAmountType;
 import oasis.names.specification.ubl.schema.xsd.commonextensioncomponents_21.ExtensionContentType;
 import oasis.names.specification.ubl.schema.xsd.commonextensioncomponents_21.UBLExtensionType;
 import oasis.names.specification.ubl.schema.xsd.commonextensioncomponents_21.UBLExtensionsType;
 import oasis.names.specification.ubl.schema.xsd.invoice_21.InvoiceType;
 
-final class UblPorezi {
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+public final class UblPorezi {
 
     private static final Set<BigDecimal> STOPE = Set.of(BigDecimal.valueOf(5), BigDecimal.valueOf(13), BigDecimal.valueOf(25));
 
     private final List<Prilagodba> prilagodbe;
-    private final Prilagodba naknada;
+    private final List<Prilagodba> naknade = new ArrayList<>();
 
-    UblPorezi(List<Prilagodba> prilagodbe, Prilagodba naknada) {
+    public UblPorezi(List<Prilagodba> prilagodbe, Prilagodba naknada) {
         this.prilagodbe = prilagodbe;
-        this.naknada = naknada;
+        prilagodbe.stream().filter(p -> p.vrstaNaknade() != null).forEach(naknade::add);
+        if (naknada != null) {
+            naknade.add(naknada);
+        }
     }
 
-    void dodaj(InvoiceType dokument, Iznosi iznosi, String razlog, boolean poNaplati) {
+    public void dodaj(InvoiceType dokument, Iznosi iznosi, String razlog, boolean poNaplati) {
         dokument.addTaxTotal(pdv(iznosi, razlog));
         dokument.setLegalMonetaryTotal(ukupno(iznosi));
         boolean oslobodenje = iznosi.pdvPoStopama().stream().anyMatch(p -> p.kategorija() == KategorijaPdv.E);
@@ -58,7 +66,7 @@ final class UblPorezi {
         }
     }
 
-    static String hrStopa(BigDecimal stopa) {
+    public static String hrStopa(BigDecimal stopa) {
         if (stopa.signum() == 0) {
             return "HR:Z";
         }
@@ -94,8 +102,9 @@ final class UblPorezi {
             var dio = new TaxSubtotalType();
             dio.setTaxableAmount(p.osnovica()).setCurrencyID("EUR");
             dio.setTaxAmount(p.iznos()).setCurrencyID("EUR");
-            boolean posebna = naknada != null && p.kategorija() == KategorijaPdv.E;
-            dio.setTaxCategory(kategorija(p.kategorija(), p.stopa(), posebna ? naknada.opis() : razlog));
+            boolean posebna = !naknade.isEmpty() && p.kategorija() == KategorijaPdv.E;
+            String opis = posebna ? naknade.stream().map(Prilagodba::opis).distinct().collect(Collectors.joining(" ")) : razlog;
+            dio.setTaxCategory(kategorija(p.kategorija(), p.stopa(), opis));
             pdv.addTaxSubtotal(dio);
         }
         return pdv;
@@ -107,30 +116,17 @@ final class UblPorezi {
         hrPdv.setTaxAmount(pdv.getTaxAmount());
         for (var dio : pdv.getTaxSubtotal()) {
             var kategorija = dio.getTaxCategory();
-            var shema = new HRTaxSchemeType();
-            var hrKategorija = new HRTaxCategoryType();
-            if (naknada != null && "E".equals(kategorija.getIDValue())) {
-                shema.setID(new IDType(naknada.vrstaNaknade().shema));
-                hrKategorija.setID(new IDType("O"));
-                hrKategorija.setName(new NameType(naknada.vrstaNaknade().oznaka()));
+            if (!naknade.isEmpty() && "E".equals(kategorija.getIDValue())) {
+                var iznosi = new LinkedHashMap<Prilagodba.Naknada, BigDecimal>();
+                naknade.forEach(n -> iznosi.merge(n.vrstaNaknade(), n.iznos(), BigDecimal::add));
+                iznosi.forEach((vrsta, iznos) -> hrPdv.addHRTaxSubtotal(hrDio(dio, vrsta, iznos)));
             } else {
-                shema.setID(kategorija.getTaxScheme().getID());
-                hrKategorija.setID(kategorija.getID());
-                hrKategorija.setName(new NameType("E".equals(kategorija.getIDValue())
-                        ? "HR:E" : hrStopa(kategorija.getPercentValue())));
-                hrKategorija.setTaxExemptionReason(kategorija.getTaxExemptionReason());
+                hrPdv.addHRTaxSubtotal(hrDio(dio, null, dio.getTaxableAmountValue()));
             }
-            hrKategorija.setPercent(kategorija.getPercent());
-            hrKategorija.setHRTaxScheme(shema);
-            var hrDio = new HRTaxSubtotalType();
-            hrDio.setTaxableAmount(dio.getTaxableAmount());
-            hrDio.setTaxAmount(dio.getTaxAmount());
-            hrDio.setHRTaxCategory(hrKategorija);
-            hrPdv.addHRTaxSubtotal(hrDio);
         }
 
         var neoporezivo = new OutOfScopeOfVATAmountType();
-        neoporezivo.setValue(naknada == null ? BigDecimal.ZERO.setScale(2) : naknada.iznos());
+        neoporezivo.setValue(naknade.stream().map(Prilagodba::iznos).reduce(BigDecimal.ZERO.setScale(2), BigDecimal::add));
         neoporezivo.setCurrencyID("EUR");
         var osnovica = new TaxExclusiveAmountType();
         osnovica.setValue(dokument.getLegalMonetaryTotal().getTaxExclusiveAmountValue().subtract(neoporezivo.getValue()));
@@ -140,6 +136,33 @@ final class UblPorezi {
         ukupno.setOutOfScopeOfVATAmount(neoporezivo);
         podaci.setHRTaxTotal(hrPdv);
         podaci.setHRLegalMonetaryTotal(ukupno);
+    }
+
+    private static HRTaxSubtotalType hrDio(TaxSubtotalType dio, Prilagodba.Naknada vrsta, BigDecimal iznos) {
+        var kategorija = dio.getTaxCategory();
+        var shema = new HRTaxSchemeType();
+        var hrKategorija = new HRTaxCategoryType();
+        if (vrsta != null) {
+            shema.setID(new IDType(vrsta.shema));
+            hrKategorija.setID(new IDType("O"));
+            hrKategorija.setName(new NameType(vrsta.oznaka()));
+        } else {
+            shema.setID(kategorija.getTaxScheme().getID());
+            hrKategorija.setID(kategorija.getID());
+            hrKategorija.setName(new NameType("E".equals(kategorija.getIDValue())
+                    ? "HR:E" : hrStopa(kategorija.getPercentValue())));
+            hrKategorija.setTaxExemptionReason(kategorija.getTaxExemptionReason());
+        }
+        hrKategorija.setPercent(kategorija.getPercent());
+        hrKategorija.setHRTaxScheme(shema);
+        var hrDio = new HRTaxSubtotalType();
+        var osnovica = new TaxableAmountType();
+        osnovica.setValue(iznos);
+        osnovica.setCurrencyID("EUR");
+        hrDio.setTaxableAmount(osnovica);
+        hrDio.setTaxAmount(dio.getTaxAmount());
+        hrDio.setHRTaxCategory(hrKategorija);
+        return hrDio;
     }
 
     private static UBLExtensionsType prosirenje(HRFISK20DataType podaci) {

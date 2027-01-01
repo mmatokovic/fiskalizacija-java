@@ -1,7 +1,7 @@
-package io.github.mmatokovic.fiskalizacija.eracun;
+package io.github.mmatokovic.fiskalizacija.internal.eracun;
 
+import io.github.mmatokovic.fiskalizacija.eracun.ERacun;
 import oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_21.AddressType;
-
 import oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_21.ContactType;
 import oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_21.CountryType;
 import oasis.names.specification.ubl.schema.xsd.commonaggregatecomponents_21.CreditNoteLineType;
@@ -19,12 +19,14 @@ import oasis.names.specification.ubl.schema.xsd.commonbasiccomponents_21.Payment
 import oasis.names.specification.ubl.schema.xsd.creditnote_21.CreditNoteType;
 import oasis.names.specification.ubl.schema.xsd.invoice_21.InvoiceType;
 
-final class UblDokumenti {
+
+
+public final class UblDokumenti {
 
     private UblDokumenti() {
     }
 
-    static void stranke(InvoiceType dokument, ERacun racun, boolean izdavateljIzvanPdv,
+    public static void stranke(InvoiceType dokument, ERacun racun, boolean izdavateljIzvanPdv,
             boolean neoporezivo, String sifraJedinice, String nazivJedinice) {
         var kontakt = new ContactType();
         kontakt.setID(racun.operater().oib());
@@ -76,7 +78,7 @@ final class UblDokumenti {
         return stranka;
     }
 
-    static PaymentMeansType placanje(ERacun.Placanje p) {
+    public static PaymentMeansType placanje(ERacun.Placanje p) {
         var placanje = new PaymentMeansType();
         placanje.setPaymentMeansCode("30");
         if (p.opis() != null) {
@@ -91,7 +93,7 @@ final class UblDokumenti {
         return placanje;
     }
 
-    static CreditNoteType odobrenjeIz(InvoiceType d) {
+    public static CreditNoteType odobrenjeIz(InvoiceType d) {
         var o = new CreditNoteType();
         o.setCustomizationID(d.getCustomizationID());
         o.setProfileID(d.getProfileID());

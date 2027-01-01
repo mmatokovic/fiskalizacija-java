@@ -1,5 +1,7 @@
 package io.github.mmatokovic.fiskalizacija.eracun;
 
+import io.github.mmatokovic.fiskalizacija.internal.eracun.Prilagodba;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
@@ -81,7 +83,7 @@ public record Iznosi(
             pdv = pdv.add(iznos);
         }
 
-        var placeno = placeniIznos == null ? BigDecimal.ZERO.setScale(2) : centi(placeniIznos);
+        var placeno = placeniIznos == null ? BigDecimal.ZERO.setScale(2) : Prilagodba.centi(placeniIznos);
         var sPdv = bezPdv.add(pdv);
         return new Iznosi(pdvPoStopama, zbrojNeto, bezPdv, pdv, sPdv, placeno, sPdv.subtract(placeno));
     }
@@ -98,14 +100,6 @@ public record Iznosi(
             }
         }
         return neto;
-    }
-
-    static BigDecimal centi(BigDecimal iznos) {
-        try {
-            return iznos.setScale(2, RoundingMode.UNNECESSARY);
-        } catch (ArithmeticException e) {
-            throw new IllegalArgumentException("Iznos smije imati najviše dvije decimale: " + iznos.toPlainString(), e);
-        }
     }
 
     private record Kljuc(
