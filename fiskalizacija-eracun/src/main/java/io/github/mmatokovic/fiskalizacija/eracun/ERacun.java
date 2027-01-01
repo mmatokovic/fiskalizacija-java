@@ -76,7 +76,7 @@ public record ERacun(
         }
     }
 
-    private static void provjeriOib(String oib) {
+    static void provjeriOib(String oib) {
         if (!Oib.ispravan(oib)) {
             throw new IllegalArgumentException("Neispravan OIB");
         }
