@@ -54,7 +54,16 @@ public final class UblGenerator {
      * Poslovna pravila provjerite zasebno s {@link ERacunValidator#validiraj(byte[])}.
      */
     public static byte[] generiraj(ERacun racun) {
-        return izradi(racun, null);
+        return izradi(racun, false, null);
+    }
+
+    /**
+     * Izdavatelj u sustavu PDV-a (VAT) s oslobođenom isporukom.
+     * Sve stavke moraju biti kategorije E s istim razlogom oslobođenja (BT-120).
+     */
+    public static byte[] generirajOslobodeniRacun(ERacun racun, String razlogOslobodenja) {
+        ERacun.obvezan(razlogOslobodenja, "Razlog oslobođenja");
+        return izradi(racun, false, razlogOslobodenja);
     }
 
     /**
@@ -63,11 +72,10 @@ public final class UblGenerator {
      */
     public static byte[] generirajZaIzdavateljaIzvanPdv(ERacun racun, String razlogOslobodenja) {
         ERacun.obvezan(razlogOslobodenja, "Razlog oslobođenja");
-        return izradi(racun, razlogOslobodenja);
+        return izradi(racun, true, razlogOslobodenja);
     }
 
-    private static byte[] izradi(ERacun racun, String razlog) {
-        boolean izvanPdv = razlog != null;
+    private static byte[] izradi(ERacun racun, boolean izdavateljIzvanPdv, String razlog) {
         var iznosi = Iznosi.izracunaj(racun.stavke(), null);
         var dokument = new InvoiceType();
         dokument.setCustomizationID(PROFIL);
@@ -83,7 +91,7 @@ public final class UblGenerator {
         kontakt.setID(racun.operater().oib());
         kontakt.setName(racun.operater().oznaka());
         var izdavatelj = new SupplierPartyType();
-        izdavatelj.setParty(stranka(racun.izdavatelj(), izvanPdv));
+        izdavatelj.setParty(stranka(racun.izdavatelj(), izdavateljIzvanPdv));
         izdavatelj.setSellerContact(kontakt);
         dokument.setAccountingSupplierParty(izdavatelj);
         var primatelj = new CustomerPartyType();
@@ -102,8 +110,8 @@ public final class UblGenerator {
         }
         dokument.addTaxTotal(pdv(iznosi, razlog));
         dokument.setLegalMonetaryTotal(ukupno(iznosi));
-        if (izvanPdv) {
-            dokument.setUBLExtensions(prosirenjeIzvanPdv(dokument));
+        if (razlog != null) {
+            dokument.setUBLExtensions(prosirenjeOslobodenja(dokument));
         }
 
         byte[] xml = HrUblMarshaller.invoice().getAsBytes(dokument);
@@ -161,7 +169,7 @@ public final class UblGenerator {
         ERacun.obvezan(s.jedinicaMjere(), "Jedinica mjere");
         ERacun.obvezan(s.kpd(), "KPD");
         if (razlog != null && s.kategorija() != KategorijaPdv.E) {
-            throw new IllegalArgumentException("Izdavatelj izvan sustava PDV-a zahtijeva kategoriju E");
+            throw new IllegalArgumentException("Oslobođenje od PDV-a zahtijeva kategoriju E na svim stavkama");
         }
         if (razlog == null && (s.kategorija() != KategorijaPdv.S || !STOPE.contains(s.stopa().stripTrailingZeros()))) {
             throw new IllegalArgumentException("Podržana je samo kategorija S sa stopom 5, 13 ili 25 %");
@@ -218,7 +226,7 @@ public final class UblGenerator {
         return pdv;
     }
 
-    private static UBLExtensionsType prosirenjeIzvanPdv(InvoiceType dokument) {
+    private static UBLExtensionsType prosirenjeOslobodenja(InvoiceType dokument) {
         var pdv = dokument.getTaxTotal().getFirst();
         var dio = pdv.getTaxSubtotal().getFirst();
         var kategorija = dio.getTaxCategory();

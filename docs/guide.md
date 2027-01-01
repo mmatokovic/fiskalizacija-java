@@ -188,9 +188,9 @@ if (rezultat.ispravan()) {
 }
 ```
 
-For a seller outside the VAT system and a VAT-registered buyer, supply the applicable exemption
-reason for all lines (category E). The generator uses the seller's OIB with scheme `FRE` and writes
-the reason to each line, the VAT breakdown and the `HRFISK20Data` extension.
+For an exempt supply (category E), use the same exemption reason for all lines. The generator
+writes it to each line, the VAT breakdown and the `HRFISK20Data` extension. For a VAT-registered
+seller, use `generirajOslobodeniRacun` to retain the seller's VAT ID and scheme `VAT`.
 
 ```java
 var usluga = new StavkaRacuna("Usluga", BigDecimal.ONE, "H87",
@@ -198,8 +198,12 @@ var usluga = new StavkaRacuna("Usluga", BigDecimal.ONE, "H87",
 var dokument = new ERacun("1-P1-1", LocalDate.of(2026, 12, 1), LocalTime.NOON,
         LocalDate.of(2026, 12, 31), null, izdavatelj, primatelj, operater,
         new ERacun.Placanje(iban, null, null), List.of(usluga));
-byte[] xml = UblGenerator.generirajZaIzdavateljaIzvanPdv(dokument, razlogOslobodenja);
+byte[] xml = UblGenerator.generirajOslobodeniRacun(dokument, razlogOslobodenja);
 ```
+
+For a seller outside the VAT system, call
+`UblGenerator.generirajZaIzdavateljaIzvanPdv(dokument, razlogOslobodenja)` instead.
+This uses the seller's OIB with scheme `FRE`. Both methods assume a VAT-registered buyer.
 
 ## Validation results
 

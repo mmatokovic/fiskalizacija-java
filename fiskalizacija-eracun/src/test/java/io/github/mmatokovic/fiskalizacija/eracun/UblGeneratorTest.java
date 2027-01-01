@@ -32,6 +32,30 @@ class UblGeneratorTest {
     }
 
     @Test
+    void oslobodenaIsporukaIzdavateljaUSustavuPdv() throws Exception {
+        var stavka = new StavkaRacuna("Proizvod", BigDecimal.ONE, "H87", new BigDecimal("100.00"),
+                null, KategorijaPdv.E, null, "62.20.20");
+        String razlog = "Oslobođeno PDV čl...";
+        byte[] xml = UblGenerator.generirajOslobodeniRacun(racun(stavka), razlog);
+        provjeriPrimjer(xml, "eRacun_Oslobodjeno_PDV.xml");
+
+        var dokument = DocumentBuilderFactory.newDefaultNSInstance().newDocumentBuilder().parse(new ByteArrayInputStream(xml));
+        var xpath = XPathFactory.newInstance().newXPath();
+        var izdavatelj = dokument.getElementsByTagNameNS("*", "AccountingSupplierParty").item(0);
+        assertThat(xpath.evaluate(".//*[local-name()='TaxScheme']/*[local-name()='ID']", izdavatelj))
+                .isEqualTo("VAT");
+        assertThat(xpath.evaluate(".//*[local-name()='PartyTaxScheme']/*[local-name()='CompanyID']", izdavatelj))
+                .isEqualTo("HR12345678903");
+        assertThat(xpath.evaluate(".//*[local-name()='PartyLegalEntity']/*[local-name()='CompanyID']", izdavatelj))
+                .isEmpty();
+        var razlozi = dokument.getElementsByTagNameNS("*", "TaxExemptionReason");
+        assertThat(razlozi.getLength()).isEqualTo(3);
+        for (int i = 0; i < razlozi.getLength(); i++) {
+            assertThat(razlozi.item(i).getTextContent()).isEqualTo(razlog);
+        }
+    }
+
+    @Test
     void izdavateljIzvanPdv() throws Exception {
         var stavka = new StavkaRacuna("Proizvod", BigDecimal.ONE, "H87", new BigDecimal("100.00"),
                 null, KategorijaPdv.E, null, "62.20.20");
@@ -69,12 +93,14 @@ class UblGeneratorTest {
     }
 
     @Test
-    void izvanPdvTraziRazlogIKategorijuEZaSveStavke() {
+    void oslobodenjeTraziRazlogIKategorijuEZaSveStavke() {
         var e = new StavkaRacuna("Usluga", BigDecimal.ONE, "H87", BigDecimal.TEN,
                 null, KategorijaPdv.E, null, "62.20.20");
         var s = StavkaRacuna.sPdv("Proizvod", BigDecimal.ONE, "H87", BigDecimal.TEN,
                 BigDecimal.valueOf(25), "62.20.20");
         assertThatIllegalArgumentException().isThrownBy(() -> UblGenerator.generiraj(racun(e)));
+        assertThatIllegalArgumentException().isThrownBy(() -> UblGenerator.generirajOslobodeniRacun(racun(e), " "));
+        assertThatIllegalArgumentException().isThrownBy(() -> UblGenerator.generirajOslobodeniRacun(racun(e, s), "Razlog"));
         assertThatIllegalArgumentException().isThrownBy(() -> UblGenerator.generirajZaIzdavateljaIzvanPdv(racun(e), " "));
         assertThatIllegalArgumentException().isThrownBy(() -> UblGenerator.generirajZaIzdavateljaIzvanPdv(racun(e, s), "Razlog"));
     }
