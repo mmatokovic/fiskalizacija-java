@@ -181,7 +181,7 @@ Racun racun = UblParser.racun(xml, greske);
 Na grani `main` modul `fiskalizacija-eracun` izrađuje nepotpisane UBL 2.1 račune (P1, 380) u eurima
 za dva hrvatska obveznika PDV-a. Pripremite izdavatelja i primatelja (`ERacun.Stranka`), operatera
 (`ERacun.Operater`) i IBAN izdavatelja. Koristite kategoriju S sa stopom 5, 13 ili 25 % ili kategoriju
-Z sa stopom 0 %, bez popusta i dodatnih troškova. Prije razmjene provjerite generirani XML.
+Z sa stopom 0 %. Prije razmjene provjerite generirani XML.
 
 ```java
 var stavka = StavkaRacuna.sPdv("Proizvod", BigDecimal.ONE, "H87",
@@ -221,6 +221,41 @@ byte[] xml = UblGenerator.generirajOslobodeniRacun(dokument, razlogOslobodenja);
 Za izdavatelja izvan sustava PDV-a pozovite
 `UblGenerator.generirajZaIzdavateljaIzvanPdv(dokument, razlogOslobodenja)`.
 Tada se koristi OIB izdavatelja sa shemom `FRE`. Obje metode očekuju primatelja u sustavu PDV-a.
+
+Za prijenos porezne obveze koristite `KategorijaPdv.AE` i `BigDecimal.ZERO` na svim stavkama.
+Navedite jedan razlog za poreznu raščlambu. [IzradaERacuna](../fiskalizacija-examples/src/main/java/io/github/mmatokovic/fiskalizacija/primjeri/IzradaERacuna.java)
+prima putanju nove XML datoteke kao jedini argument. Prije uporabe zamijenite ogledni IBAN i razlog.
+
+U Spring Boot aplikaciji uz starter dodajte `fiskalizacija-eracun` i uključite B2B klijent.
+Ovaj servis lokalno potpisuje zahtjev za fiskalizaciju bez slanja.
+
+```java
+@Service
+record IzlazniRacuni(B2bClient klijent) {
+    PripremljeniZahtjev pripremi(ERacun racun, String razlog) {
+        byte[] xml = UblGenerator.generirajPrijenosPorezneObveze(racun, razlog);
+        var rezultat = ERacunValidator.validiraj(xml);
+        if (!rezultat.ispravan()) {
+            throw new IllegalArgumentException(rezultat.nalazi().toString());
+        }
+        return klijent.pripremiERacun(VrstaERacuna.IZLAZNI, List.of(UblParser.racun(xml)));
+    }
+}
+```
+
+Za svaki dokument izradite novi `UblGenerator.za(racun)`, odaberite opcije i pozovite `generiraj()`.
+
+| Namjena | Opcije |
+| --- | --- |
+| Neoporezivo (O), obračun po naplati | `neoporezivo(razlog)`, `obracunPoNaplati()` |
+| Predujam (386), storno (384) | `predujam()`, `stornoPredujma(prethodni)`. Oba dokumenta imaju iznos za plaćanje nula. Za storno koristite negativne količine. |
+| Odobrenje (381), konačni račun (380) | `odobrenje(prethodni)`, `konacniRacun(prethodni, predujam)`. Navedite jedan `PrethodniRacun` s brojem i datumom izdavanja. |
+| Popusti i troškovi | `popust`, `trosak` na dokumentima S/Z ili `popustStavke`, `trosakStavke` s brojem retka od 1 |
+| Posebna naknada na dokumentima S/Z | Odaberite jednu od metoda `neoporezivaNaknada`, `povratnaNaknada`, `porezNaPotrosnju` ili `leasing`. Za zasebnu stavku koristite `povratnaNaknadaNaStavci`. |
+| Dodatni podaci | `poslovnaJedinicaPrimatelja`, `narudzbenica`, `ugovor`, `razdoblje`, `prilog` |
+
+Testovi generatora zapisuju XML u `fiskalizacija-eracun/target/ubl`. Koriste ispravljene OIB-e,
+datume iz 2026. za HR CIUS 1.0.4 i oglednu oznaku KPD koja nedostaje u primjeru leasinga.
 
 ## Rezultati validacije
 

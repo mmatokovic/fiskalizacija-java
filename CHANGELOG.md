@@ -8,6 +8,11 @@ between minor versions.
 ## [Unreleased]
 
 ### Added
+- `UblGenerator` supports reverse charge (AE), out-of-scope supplies (O), cash accounting,
+  advances, reversals, final invoices and credit notes.
+- `UblGenerator.za` supports line and document allowances and charges, Croatian fees,
+  leasing, buyer units, order and contract references, billing periods and attachments.
+- `IzradaERacuna` generates, validates and parses a reverse charge invoice locally.
 - `UblGenerator.generiraj` supports zero-rated lines (`Z`, `HR:Z`) alone or alongside standard VAT rates.
 - `UblGenerator.generirajOslobodeniRacun` supports VAT-exempt supplies by VAT-registered sellers.
 - `UblGenerator` in `fiskalizacija-eracun` creates unsigned UBL 2.1 invoices for domestic

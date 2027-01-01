@@ -173,7 +173,7 @@ Racun racun = UblParser.racun(xml, greske);
 
 On `main`, `fiskalizacija-eracun` generates unsigned UBL 2.1 invoices (P1, 380) in EUR for two
 Croatian VAT payers. Supply two `ERacun.Stranka` instances, an `ERacun.Operater` and the seller's IBAN.
-Use category S at 5%, 13% or 25% or category Z at 0%, without allowances or charges.
+The basic example uses category S at 5%, 13% or 25% or category Z at 0%.
 Validate the bytes before exchange.
 
 ```java
@@ -213,6 +213,41 @@ byte[] xml = UblGenerator.generirajOslobodeniRacun(dokument, razlogOslobodenja);
 For a seller outside the VAT system, call
 `UblGenerator.generirajZaIzdavateljaIzvanPdv(dokument, razlogOslobodenja)` instead.
 This uses the seller's OIB with scheme `FRE`. Both methods assume a VAT-registered buyer.
+
+For reverse charge, use `KategorijaPdv.AE` and `BigDecimal.ZERO` on every line.
+Supply one reason for the VAT breakdown. [IzradaERacuna](../fiskalizacija-examples/src/main/java/io/github/mmatokovic/fiskalizacija/primjeri/IzradaERacuna.java)
+takes a new XML file path as its only argument. Replace the sample IBAN and reason before use.
+
+With Spring Boot, add `fiskalizacija-eracun` alongside the starter and enable the B2B client.
+This service signs the fiscalization request locally. It sends nothing.
+
+```java
+@Service
+record IzlazniRacuni(B2bClient klijent) {
+    PripremljeniZahtjev pripremi(ERacun racun, String razlog) {
+        byte[] xml = UblGenerator.generirajPrijenosPorezneObveze(racun, razlog);
+        var rezultat = ERacunValidator.validiraj(xml);
+        if (!rezultat.ispravan()) {
+            throw new IllegalArgumentException(rezultat.nalazi().toString());
+        }
+        return klijent.pripremiERacun(VrstaERacuna.IZLAZNI, List.of(UblParser.racun(xml)));
+    }
+}
+```
+
+Create a fresh `UblGenerator.za(racun)` per document, chain options and call `generiraj()`.
+
+| Use case | Options |
+| --- | --- |
+| Out of scope (O), cash accounting | `neoporezivo(razlog)`, `obracunPoNaplati()` |
+| Advance (386), reversal (384) | `predujam()`, `stornoPredujma(prethodni)`. Both are fully paid. Use negative quantities for reversals. |
+| Credit note (381), final invoice (380) | `odobrenje(prethodni)`, `konacniRacun(prethodni, predujam)`. Supply one `PrethodniRacun` with number and issue date. |
+| Allowances and charges | `popust`, `trosak` on S/Z documents or `popustStavke`, `trosakStavke` with a one-based line number |
+| Special charge on S/Z documents | Choose one of `neoporezivaNaknada`, `povratnaNaknada`, `porezNaPotrosnju` or `leasing`. Use `povratnaNaknadaNaStavci` for a separate line. |
+| Additional data | `poslovnaJedinicaPrimatelja`, `narudzbenica`, `ugovor`, `razdoblje`, `prilog` |
+
+The generator tests write XML to `fiskalizacija-eracun/target/ubl`. They use corrected OIBs,
+2026 dates for HR CIUS 1.0.4 and a sample KPD code missing from the leasing fixture.
 
 ## Validation results
 

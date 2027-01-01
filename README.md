@@ -13,7 +13,8 @@ Maven Enforcer checks this on every build. The validator and Spring Boot starter
 - **Fiskalizacija 2.0** covers issued and received eRačuni, payments, rejections, supplies without an eRačun and authorisations.
 - **Fiskalizacija 1.0** covers consumer invoices, ZKI, JIR, QR links, payment changes, tips and business hours.
 
-Use existing invoices or [generate a domestic EUR invoice](docs/guide.md#generating-ubl) on `main`.
+Use existing invoices or [generate domestic EUR invoices and credit notes](docs/guide.md#generating-ubl)
+on `main`, including reverse charge and advance payments.
 Your ERP or intermediary handles exchange.
 Fiscalization records invoice and payment data with Porezna; it does not deliver an invoice to its recipient.
 The AS4 access point, AMS/MPS discovery and full SBDH validation are separate from this SDK.
