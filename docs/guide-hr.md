@@ -180,8 +180,8 @@ Racun racun = UblParser.racun(xml, greske);
 
 Na grani `main` modul `fiskalizacija-eracun` izrađuje nepotpisane UBL 2.1 račune (P1, 380) u eurima
 za dva hrvatska obveznika PDV-a. Pripremite izdavatelja i primatelja (`ERacun.Stranka`), operatera
-(`ERacun.Operater`) i IBAN izdavatelja. Koristite kategoriju S sa stopom 5, 13 ili 25 % bez popusta
-i dodatnih troškova. Prije razmjene provjerite generirani XML.
+(`ERacun.Operater`) i IBAN izdavatelja. Koristite kategoriju S sa stopom 5, 13 ili 25 % ili kategoriju
+Z sa stopom 0 %, bez popusta i dodatnih troškova. Prije razmjene provjerite generirani XML.
 
 ```java
 var stavka = StavkaRacuna.sPdv("Proizvod", BigDecimal.ONE, "H87",
@@ -194,6 +194,14 @@ var rezultat = ERacunValidator.validiraj(xml);
 if (rezultat.ispravan()) {
     var podaci = UblParser.racun(xml);
 }
+```
+
+Za stavke s nultom stopom koristite `KategorijaPdv.Z` i `UblGenerator.generiraj`. Možete ih kombinirati
+sa stavkama kategorije S. Generator upisuje `HR:Z` bez razloga oslobođenja.
+
+```java
+var proizvod = new StavkaRacuna("Proizvod", BigDecimal.ONE, "H87",
+        new BigDecimal("100.00"), null, KategorijaPdv.Z, BigDecimal.ZERO, "62.20.20");
 ```
 
 Za oslobođenu isporuku (kategorija E) navedite isti razlog oslobođenja za sve stavke.

@@ -32,6 +32,33 @@ class UblGeneratorTest {
     }
 
     @Test
+    void generiraRacunPdv0() throws Exception {
+        var stavka = new StavkaRacuna("Proizvod", BigDecimal.ONE, "H87", new BigDecimal("100.00"),
+                null, KategorijaPdv.Z, BigDecimal.ZERO, "62.20.20");
+        byte[] xml = UblGenerator.generiraj(racun(stavka));
+        provjeriPrimjer(xml, "eRacun_PDV0.xml");
+
+        var dokument = DocumentBuilderFactory.newDefaultNSInstance().newDocumentBuilder().parse(new ByteArrayInputStream(xml));
+        assertThat(dokument.getElementsByTagNameNS("*", "HRFISK20Data").getLength()).isZero();
+        assertThat(dokument.getElementsByTagNameNS("*", "TaxExemptionReason").getLength()).isZero();
+    }
+
+    @Test
+    void razdvajaNultuIStandardnuStopu() {
+        var z = new StavkaRacuna("Proizvod", BigDecimal.ONE, "H87", BigDecimal.TEN,
+                null, KategorijaPdv.Z, null, "62.20.20");
+        var s = StavkaRacuna.sPdv("Usluga", BigDecimal.ONE, "H87", BigDecimal.TEN,
+                BigDecimal.valueOf(25), "62.20.20");
+        byte[] xml = UblGenerator.generiraj(racun(z, s));
+        var rezultat = ERacunValidator.validiraj(xml);
+        assertThat(rezultat.ispravan()).as("%s", rezultat.nalazi()).isTrue();
+        var procitani = UblParser.racun(xml);
+        assertThat(procitani.raspodjelaPdv()).extracting(p -> p.kategorijaPdv()).containsExactly("Z", "S");
+        assertThat(procitani.stavke().getFirst().artiklHrOznakaKategorijaPdv()).isEqualTo("HR:Z");
+        assertThat(procitani.ukupanIznos().iznosSPdv()).isEqualByComparingTo("22.50");
+    }
+
+    @Test
     void oslobodenaIsporukaIzdavateljaUSustavuPdv() throws Exception {
         var stavka = new StavkaRacuna("Proizvod", BigDecimal.ONE, "H87", new BigDecimal("100.00"),
                 null, KategorijaPdv.E, null, "62.20.20");

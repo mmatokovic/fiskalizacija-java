@@ -8,6 +8,7 @@ between minor versions.
 ## [Unreleased]
 
 ### Added
+- `UblGenerator.generiraj` supports zero-rated lines (`Z`, `HR:Z`) alone or alongside standard VAT rates.
 - `UblGenerator.generirajOslobodeniRacun` supports VAT-exempt supplies by VAT-registered sellers.
 - `UblGenerator` in `fiskalizacija-eracun` creates unsigned UBL 2.1 invoices for domestic
   EUR credit transfers with 5%, 13% or 25% VAT. Sellers outside the VAT system can use

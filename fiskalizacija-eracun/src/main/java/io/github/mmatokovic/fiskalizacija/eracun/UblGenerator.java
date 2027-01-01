@@ -50,7 +50,7 @@ public final class UblGenerator {
     }
 
     /**
-     * Nepotpisani UBL 2.1 Invoice u UTF-8 za stope PDV-a 5, 13 i 25 %.
+     * Nepotpisani UBL 2.1 Invoice u UTF-8 za kategorije S (5, 13 i 25 %) i Z (0 %).
      * Poslovna pravila provjerite zasebno s {@link ERacunValidator#validiraj(byte[])}.
      */
     public static byte[] generiraj(ERacun racun) {
@@ -168,12 +168,7 @@ public final class UblGenerator {
         ERacun.obvezan(s.naziv(), "Naziv stavke");
         ERacun.obvezan(s.jedinicaMjere(), "Jedinica mjere");
         ERacun.obvezan(s.kpd(), "KPD");
-        if (razlog != null && s.kategorija() != KategorijaPdv.E) {
-            throw new IllegalArgumentException("Oslobođenje od PDV-a zahtijeva kategoriju E na svim stavkama");
-        }
-        if (razlog == null && (s.kategorija() != KategorijaPdv.S || !STOPE.contains(s.stopa().stripTrailingZeros()))) {
-            throw new IllegalArgumentException("Podržana je samo kategorija S sa stopom 5, 13 ili 25 %");
-        }
+        String oznaka = hrOznaka(s, razlog);
         var stavka = new InvoiceLineType();
         stavka.setID(Integer.toString(broj));
         stavka.setInvoicedQuantity(s.kolicina()).setUnitCode(s.jedinicaMjere());
@@ -185,7 +180,7 @@ public final class UblGenerator {
         klasifikacija.setItemClassificationCode(s.kpd()).setListID("CG");
         artikl.addCommodityClassification(klasifikacija);
         var kategorija = kategorija(s.kategorija(), s.stopa(), razlog);
-        kategorija.setName(razlog != null ? "HR:E" : "HR:PDV" + s.stopa().intValueExact());
+        kategorija.setName(oznaka);
         artikl.addClassifiedTaxCategory(kategorija);
         stavka.setItem(artikl);
 
@@ -194,6 +189,22 @@ public final class UblGenerator {
         cijena.setBaseQuantity(s.osnovnaKolicina()).setUnitCode(s.jedinicaMjere());
         stavka.setPrice(cijena);
         return stavka;
+    }
+
+    private static String hrOznaka(StavkaRacuna stavka, String razlog) {
+        if (razlog != null) {
+            if (stavka.kategorija() != KategorijaPdv.E) {
+                throw new IllegalArgumentException("Oslobođenje od PDV-a zahtijeva kategoriju E na svim stavkama");
+            }
+            return "HR:E";
+        }
+        if (stavka.kategorija() == KategorijaPdv.Z) {
+            return "HR:Z";
+        }
+        if (stavka.kategorija() == KategorijaPdv.S && STOPE.contains(stavka.stopa().stripTrailingZeros())) {
+            return "HR:PDV" + stavka.stopa().intValueExact();
+        }
+        throw new IllegalArgumentException("Podržane su kategorije S (5, 13 i 25 %) i Z (0 %)");
     }
 
     private static TaxSchemeType shema(String oznaka) {

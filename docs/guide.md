@@ -173,7 +173,8 @@ Racun racun = UblParser.racun(xml, greske);
 
 On `main`, `fiskalizacija-eracun` generates unsigned UBL 2.1 invoices (P1, 380) in EUR for two
 Croatian VAT payers. Supply two `ERacun.Stranka` instances, an `ERacun.Operater` and the seller's IBAN.
-Use category S at 5%, 13% or 25%, without allowances or charges. Validate the bytes before exchange.
+Use category S at 5%, 13% or 25% or category Z at 0%, without allowances or charges.
+Validate the bytes before exchange.
 
 ```java
 var stavka = StavkaRacuna.sPdv("Proizvod", BigDecimal.ONE, "H87",
@@ -186,6 +187,14 @@ var rezultat = ERacunValidator.validiraj(xml);
 if (rezultat.ispravan()) {
     var podaci = UblParser.racun(xml);
 }
+```
+
+For zero-rated lines, use `KategorijaPdv.Z` with `UblGenerator.generiraj`. You can combine
+them with category S lines. The generator writes `HR:Z` without an exemption reason.
+
+```java
+var proizvod = new StavkaRacuna("Proizvod", BigDecimal.ONE, "H87",
+        new BigDecimal("100.00"), null, KategorijaPdv.Z, BigDecimal.ZERO, "62.20.20");
 ```
 
 For an exempt supply (category E), use the same exemption reason for all lines. The generator
