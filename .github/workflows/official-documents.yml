@@ -13,3 +13,5 @@ jobs:
         with:
           persist-credentials: false
       - run: bash .github/scripts/official-documents.sh
+      - run: python3 .github/scripts/official_ubl.py
+        if: ${{ !cancelled() }}

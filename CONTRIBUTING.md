@@ -45,6 +45,20 @@ The library follows the official sources, which are the documentation for its de
 - Record user-visible changes in [CHANGELOG.md](CHANGELOG.md) under `Unreleased`.
 - The build must pass without compiler or javadoc warnings.
 
+## UBL regression checks
+
+After `./mvnw clean verify`, run `python3 .github/scripts/check_ubl.py`. The snapshots cover the full
+generated XML for the [official examples](fiskalizacija-core/src/test/resources/primjeri/IZVORI.md).
+They ignore namespace prefixes, attribute order and indentation. Review XML changes under
+`fiskalizacija-eracun/target/ubl` before using `--print` to update `.github/scripts/ubl.sha256`.
+
+The Monday 06:00 UTC workflow also runs `python3 .github/scripts/official_ubl.py`. Review new links,
+changed documents and KPD changes before updating `official_ubl.sha256`. The validator ZIP includes
+the KPD code list. The separate DZS check covers the version, start date, end date and legal basis.
+The workflow compares the local fixtures against the official archive and the HR extension schema
+against the configured ph-ubl-hr JAR. It ignores import locations resolved from the classpath.
+Run `python3 -B .github/scripts/test_ubl.py` to test the checks offline.
+
 ## Release readiness
 
 ### 0.3.0

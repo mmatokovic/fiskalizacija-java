@@ -29,6 +29,7 @@ jobs:
         if: matrix.java == 21
         run: git ls-files -z '*.java' | xargs -0 java .github/scripts/CheckRecordLayout.java
       - run: ./mvnw -B -ntp clean verify
+      - run: python3 .github/scripts/check_ubl.py
       - name: Check JDK-only core bytecode
         run: jdeps --list-deps fiskalizacija-core/target/fiskalizacija-core-*-SNAPSHOT.jar
       - name: Check binary compatibility and upgrade the README consumer
@@ -48,6 +49,7 @@ jobs:
           tar xzf actionlint.tar.gz actionlint
           ./actionlint
       - run: python3 -B .github/scripts/test_release.py
+      - run: python3 -B .github/scripts/test_ubl.py
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
