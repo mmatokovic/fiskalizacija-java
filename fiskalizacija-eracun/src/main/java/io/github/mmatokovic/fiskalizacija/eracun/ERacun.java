@@ -8,8 +8,8 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Domaći račun u eurima za primatelja u sustavu PDV-a (P1, 380).
- * Datum isporuke može biti {@code null}. Stavke su bez popusta i dodatnih troškova.
+ * Podaci domaćeg dokumenta u eurima. Datum isporuke može biti {@code null},
+ * a datum dospijeća može se izostaviti za odobrenje i storno predujma.
  */
 public record ERacun(
         String broj,
@@ -27,7 +27,6 @@ public record ERacun(
         obvezan(broj, "Broj računa");
         Objects.requireNonNull(datumIzdavanja, "datumIzdavanja");
         Objects.requireNonNull(vrijemeIzdavanja, "vrijemeIzdavanja");
-        Objects.requireNonNull(datumDospijeca, "datumDospijeca");
         Objects.requireNonNull(izdavatelj, "izdavatelj");
         Objects.requireNonNull(primatelj, "primatelj");
         if (primatelj.pravniPodaci() != null) {

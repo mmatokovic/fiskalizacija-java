@@ -1,13 +1,20 @@
 package io.github.mmatokovic.fiskalizacija.eracun;
 
+import io.github.mmatokovic.fiskalizacija.b2b.PrethodniRacun;
 import io.github.mmatokovic.fiskalizacija.b2b.UblParser;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.xpath.XPathFactory;
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
@@ -17,18 +24,162 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 
 class UblGeneratorTest {
 
-    @Test
-    void generiraRacunPdv25() throws Exception {
+    @ParameterizedTest
+    @ValueSource(ints = {5, 13, 25})
+    void generiraRacunSPdv(int stopa) throws Exception {
         var stavka = StavkaRacuna.sPdv("Proizvod", BigDecimal.ONE, "H87", new BigDecimal("100.00"),
-                BigDecimal.valueOf(25), "62.20.20");
+                BigDecimal.valueOf(stopa), "62.20.20");
         byte[] xml = UblGenerator.generiraj(racun(stavka));
 
-        provjeriPrimjer(xml, "eRacun_PDV25.xml");
+        provjeriPrimjer(xml, "eRacun_PDV" + stopa + ".xml");
 
         var dokument = DocumentBuilderFactory.newDefaultNSInstance().newDocumentBuilder().parse(new ByteArrayInputStream(xml));
         String cbc = "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2";
         assertThat(dokument.getElementsByTagNameNS(cbc, "IssueTime").item(0).getTextContent()).isEqualTo("12:00:00");
         assertThat(dokument.getElementsByTagNameNS(cbc, "PaymentID").item(0).getTextContent()).isEqualTo("HR00 123456");
+    }
+
+    @Test
+    void prijenosPorezneObveze() throws Exception {
+        var stavka = new StavkaRacuna("Proizvod", BigDecimal.ONE, "H87", new BigDecimal("100.00"),
+                null, KategorijaPdv.AE, BigDecimal.ZERO, "62.20.20");
+        var racun = racun(stavka);
+        byte[] xml = UblGenerator.generirajPrijenosPorezneObveze(racun, "Prijenos porezne obveze čl...");
+        provjeriPrimjer(xml, "eRacun_Prijenos_porezne_obveze.xml");
+        var dokument = DocumentBuilderFactory.newDefaultNSInstance().newDocumentBuilder().parse(new ByteArrayInputStream(xml));
+        assertThat(dokument.getElementsByTagNameNS("*", "TaxExemptionReason").getLength()).isOne();
+        assertThat(dokument.getElementsByTagNameNS("*", "HRFISK20Data").getLength()).isZero();
+        assertThatIllegalArgumentException().isThrownBy(() -> UblGenerator.generirajPrijenosPorezneObveze(racun, " "));
+        assertThatIllegalArgumentException().isThrownBy(() -> UblGenerator.generiraj(racun));
+    }
+
+    @Test
+    void predujamStornoIKonacniRacun() {
+        var datum = LocalDate.of(2026, 10, 1);
+        var storno = datum.plusMonths(1);
+        var prethodni = new PrethodniRacun("15-1-1", datum);
+        var predujam = dokument("15-1-1", datum, datum, null, false, "Predujam", 1, 400, null);
+        provjeriPrimjer(UblGenerator.za(predujam).predujam().generiraj(), "Racun_za_predujam.xml");
+
+        var negativni = dokument("18-1-1", storno, null, null, false, "Predujam", -1, 400, "62.20.20");
+        provjeriPrimjer(UblGenerator.za(negativni).stornoPredujma(prethodni).generiraj(),
+                "Storno_racuna_za_predujam_negativni_racun.xml");
+        var odobrenje = dokument("18-1-1", storno, null, null, true, "Storno predujma", 1, 400, null);
+        provjeriPrimjer(UblGenerator.za(odobrenje).odobrenje(prethodni).placeniIznos(BigDecimal.valueOf(500)).generiraj(),
+                "Storno_racuna_za_predujam_odobrenje.xml");
+
+        var konacni = dokument("25-1-1", datum.plusMonths(2), LocalDate.of(2026, 12, 31),
+                LocalDate.of(2026, 9, 25), false, "Proizvod", 1, 1200, "62.20.20");
+        provjeriPrimjer(UblGenerator.za(konacni).konacniRacun(new PrethodniRacun("18-1-1", storno),
+                BigDecimal.valueOf(500)).generiraj(), "Finalni_racun_predujam.xml");
+    }
+
+    @Test
+    void odobrenje() {
+        var datum = LocalDate.of(2026, 12, 1);
+        var odobrenje = dokument("2-1-1", datum.plusDays(9), null, null, true, "Storno predujma", 1, 100, null);
+        provjeriPrimjer(UblGenerator.za(odobrenje).odobrenje(new PrethodniRacun("1-1-1", datum)).generiraj(),
+                "Odobrenje.xml");
+    }
+
+    private static ERacun dokument(String broj, LocalDate datum, LocalDate dospijece, LocalDate isporuka,
+            boolean odobrenje, String naziv, int kolicina, int cijena, String kpd) {
+        var osnovni = racun(StavkaRacuna.sPdv(naziv, BigDecimal.valueOf(kolicina), "H87",
+                BigDecimal.valueOf(cijena), BigDecimal.valueOf(25), kpd));
+        var izdavatelj = odobrenje ? new ERacun.Stranka("Tvrtka A d.o.o.", "12345678903", "Ulica 1", "ZAGREB",
+                "10000", "Tvrtka A d.o.o. osnovana na Trgovačkom sudu u ...") : osnovni.izdavatelj();
+        return new ERacun(broj, datum, LocalTime.NOON, dospijece, isporuka, izdavatelj,
+                osnovni.primatelj(), osnovni.operater(), osnovni.placanje(), osnovni.stavke());
+    }
+
+    @Test
+    void neoporeziviRacun() {
+        var kamata = new StavkaRacuna("Kamata", BigDecimal.ONE, "H87", new BigDecimal("100.00"),
+                null, KategorijaPdv.O, null, "62.20.20");
+        provjeriPrimjer(UblGenerator.za(racun(kamata)).neoporezivo("Neoporezivo po čl. ...").generiraj(),
+                "Neoporezivi_racun.xml");
+    }
+
+    @Test
+    void obracunPoNaplatiIPoslovnaJedinica() throws Exception {
+        var racun = standardniRacun();
+        var poNaplati = UblGenerator.za(racun).obracunPoNaplati().generiraj();
+        provjeriPrimjer(poNaplati, "eRacun_PDV25_Obracun_PDV_po_naplati.xml");
+        var xml = DocumentBuilderFactory.newDefaultNSInstance().newDocumentBuilder();
+        var dokument = xml.parse(new ByteArrayInputStream(poNaplati));
+        assertThat(dokument.getElementsByTagNameNS("*", "HRObracunPDVPoNaplati").item(0).getTextContent())
+                .isEqualTo("Obračun po naplaćenoj naknadi");
+        var jedinica = UblGenerator.za(racun).poslovnaJedinicaPrimatelja("šifra poslovne jedinice",
+                "Naziv poslovne jednice").generiraj();
+        provjeriPrimjer(jedinica, "eRacun_Poslovna_jedinica.xml");
+        assertThat(xml.parse(new ByteArrayInputStream(jedinica)).getElementsByTagNameNS("*", "PartyIdentification")
+                .item(0).getTextContent().trim()).isEqualTo("9934:11111111119::HR99:šifra poslovne jedinice");
+    }
+
+    @Test
+    void prilogUgovorIRazdoblje() throws Exception {
+        byte[] prilog = "broj,iznos\n1,100".getBytes(StandardCharsets.UTF_8);
+        var xml = UblGenerator.za(standardniRacun()).ugovor("UG-123")
+                .narudzbenica("N-1")
+                .razdoblje(LocalDate.of(2026, 9, 1), LocalDate.of(2026, 9, 30))
+                .prilog("A", "podaci.csv", "text/csv", prilog).generiraj();
+        var rezultat = ERacunValidator.validiraj(xml);
+        assertThat(rezultat.ispravan()).as("%s", rezultat.nalazi()).isTrue();
+        assertThat(UblParser.racun(xml).referencaNaUgovor()).isEqualTo("UG-123");
+        var dokument = DocumentBuilderFactory.newDefaultNSInstance().newDocumentBuilder().parse(new ByteArrayInputStream(xml));
+        assertThat(dokument.getElementsByTagNameNS("*", "OrderReference").item(0).getTextContent().trim())
+                .isEqualTo("N-1");
+        var zapis = dokument.getElementsByTagNameNS("*", "EmbeddedDocumentBinaryObject").item(0);
+        assertThat(java.util.Base64.getDecoder().decode(zapis.getTextContent())).isEqualTo(prilog);
+    }
+
+    private static ERacun standardniRacun() {
+        return racun(StavkaRacuna.sPdv("Proizvod", BigDecimal.ONE, "H87", BigDecimal.valueOf(100),
+                BigDecimal.valueOf(25), "62.20.20"));
+    }
+
+    @Test
+    void posebneNaknade() {
+        var racun = standardniRacun();
+        provjeriPrimjer(UblGenerator.za(racun).neoporezivaNaknada(BigDecimal.TEN, "Turistička pristojba").generiraj(),
+                "eRacun_PDV25_i_Neoporeziva_naknada_trosak.xml");
+        provjeriPrimjer(UblGenerator.za(racun).povratnaNaknada(BigDecimal.valueOf(5)).generiraj(),
+                "eRacun_PDV_NEOP_POVRATNA_NAKNADA_trosak.xml");
+        provjeriPrimjer(UblGenerator.za(racun).porezNaPotrosnju(BigDecimal.valueOf(100), BigDecimal.valueOf(3)).generiraj(),
+                "eRacun_PDV_NEOP_PP_trosak.xml");
+        var naknada = new StavkaRacuna("Povratna naknada", BigDecimal.ONE, "H87", BigDecimal.valueOf(5),
+                null, KategorijaPdv.E, null, "22.22.19");
+        provjeriPrimjer(UblGenerator.za(racun).povratnaNaknadaNaStavci(naknada).generiraj(),
+                "eRacun_PDV_NEOP_POVRATNA_NAKNADA_stavka.xml");
+    }
+
+    @Test
+    void leasingSPpmv() {
+        var datum = LocalDate.of(2026, 10, 1);
+        var racun = dokument("15-1-1", datum, datum, null, false, "Automobil", 1, 10000, "29.10.21");
+        var xml = UblGenerator.za(racun).leasing(BigDecimal.valueOf(2000)).generiraj();
+        var primjer = Primjeri.primjer("Racun_za_leasing_PDV_PPMV_aktivacija.xml")
+                .replace("<cac:ClassifiedTaxCategory>", """
+                        <cac:CommodityClassification>
+                            <cbc:ItemClassificationCode listID="CG">29.10.21</cbc:ItemClassificationCode>
+                        </cac:CommodityClassification>
+                        <cac:ClassifiedTaxCategory>""");
+        usporedi(xml, primjer, "Racun_za_leasing_PDV_PPMV_aktivacija.xml");
+    }
+
+    @Test
+    void popustiITroskovi() {
+        var xml = UblGenerator.za(standardniRacun())
+                .popustStavke(1, BigDecimal.TEN, "Rabat")
+                .trosakStavke(1, BigDecimal.TWO, "Pakiranje")
+                .popust(BigDecimal.valueOf(5), BigDecimal.valueOf(25), "Popust")
+                .trosak(BigDecimal.valueOf(3), BigDecimal.valueOf(25), "Dostava").generiraj();
+        var rezultat = ERacunValidator.validiraj(xml);
+        assertThat(rezultat.ispravan()).as("%s", rezultat.nalazi()).isTrue();
+        var racun = UblParser.racun(xml);
+        assertThat(racun.stavke().getFirst().neto()).isEqualByComparingTo("92");
+        assertThat(racun.ukupanIznos().iznosBezPdv()).isEqualByComparingTo("90");
+        assertThat(racun.ukupanIznos().iznosSPdv()).isEqualByComparingTo("112.50");
     }
 
     @Test
@@ -133,12 +284,22 @@ class UblGeneratorTest {
     }
 
     private static void provjeriPrimjer(byte[] xml, String ime) {
+        usporedi(xml, Primjeri.primjer(ime), ime);
+    }
+
+    private static void usporedi(byte[] xml, String predlozak, String ime) {
         var rezultat = ERacunValidator.validiraj(xml);
         assertThat(rezultat.ishod()).as("%s", rezultat.nalazi()).isEqualTo(RezultatValidacije.Ishod.ISPRAVAN);
-        var primjer = Primjeri.primjer(ime).getBytes(StandardCharsets.UTF_8);
+        var primjer = predlozak.getBytes(StandardCharsets.UTF_8);
         assertThat(UblParser.racun(xml)).usingRecursiveComparison()
                 .withComparatorForType(BigDecimal::compareTo, BigDecimal.class)
                 .isEqualTo(UblParser.racun(primjer));
+        try {
+            var mapa = Files.createDirectories(Path.of("target", "ubl"));
+            Files.write(mapa.resolve(ime), xml);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     @Test
@@ -156,6 +317,17 @@ class UblGeneratorTest {
         assertThat(procitani.stavke().getFirst().artiklNaziv()).isEqualTo("Čaj & kava");
         assertThat(procitani.raspodjelaPdv()).hasSize(2);
         assertThat(procitani.ukupanIznos().iznosSPdv()).isEqualByComparingTo("55.70");
+    }
+
+    @Test
+    void odbijaNeispravneKombinacije() {
+        var racun = standardniRacun();
+        var ref = new PrethodniRacun("1-1-1", LocalDate.of(2026, 10, 1));
+        assertThatIllegalArgumentException().isThrownBy(() -> UblGenerator.za(racun).stornoPredujma(ref).generiraj());
+        assertThatIllegalArgumentException().isThrownBy(() -> UblGenerator.za(racun).konacniRacun(ref, BigDecimal.ZERO));
+        assertThatIllegalArgumentException().isThrownBy(() -> UblGenerator.za(racun).popustStavke(0, BigDecimal.ONE, "Rabat"));
+        assertThatIllegalArgumentException().isThrownBy(() -> UblGenerator.za(racun).prijenosPorezneObveze("Razlog").generiraj());
+        assertThatIllegalArgumentException().isThrownBy(() -> UblGenerator.za(racun).povratnaNaknada(new BigDecimal("1.234")));
     }
 
     @Test

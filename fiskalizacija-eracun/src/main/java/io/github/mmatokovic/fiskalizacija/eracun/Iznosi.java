@@ -11,7 +11,7 @@ import java.util.Objects;
  * Iznosi računa izračunati po pravilima EN 16931: PDV se računa na zbroj osnovica po kategoriji i stopi (BR-CO-17),
  * a ne zbrajanjem PDV-a po stavkama. Zaokružuje se na cent, polovica prema gore.
  *
- * Izračun ne uključuje popuste, troškove ni zasebno zaokruživanje na razini dokumenta.
+ * Osnovni izračun iz stavki ne uključuje dodatne popuste, troškove ni zasebno zaokruživanje na razini dokumenta.
  *
  * @param pdvPoStopama raščlamba PDV-a (BG-23), redom kojim se kategorije i stope prvi put pojavljuju u stavkama
  * @param zbrojNeto    zbroj neto iznosa stavki (BT-106)
@@ -41,21 +41,35 @@ public record Iznosi(
      * @param placeniIznos već plaćeni iznos, npr. predujam, ili {@code null}
      */
     public static Iznosi izracunaj(List<StavkaRacuna> stavke, BigDecimal placeniIznos) {
+        return izracunaj(stavke, placeniIznos, List.of());
+    }
+
+    static Iznosi izracunaj(List<StavkaRacuna> stavke, BigDecimal placeniIznos, List<Prilagodba> prilagodbe) {
         if (stavke.isEmpty()) {
             throw new IllegalArgumentException("Račun mora imati barem jednu stavku");
         }
         var osnovice = new LinkedHashMap<Kljuc, BigDecimal>();
         var stope = new LinkedHashMap<Kljuc, BigDecimal>();
         var zbrojNeto = BigDecimal.ZERO.setScale(2);
+        int redak = 0;
         for (var s : stavke) {
             Objects.requireNonNull(s, "stavka");
-            var neto = s.neto();
+            var neto = neto(s, ++redak, prilagodbe);
             zbrojNeto = zbrojNeto.add(neto);
             var kljuc = new Kljuc(s.kategorija(), s.stopa() == null ? null : s.stopa().stripTrailingZeros());
             osnovice.merge(kljuc, neto, BigDecimal::add);
             stope.putIfAbsent(kljuc, s.stopa());
         }
 
+        var bezPdv = zbrojNeto;
+        for (var p : prilagodbe) {
+            if (p.redak() == 0) {
+                var kljuc = new Kljuc(p.kategorija(), p.stopa().stripTrailingZeros());
+                osnovice.merge(kljuc, p.promjena(), BigDecimal::add);
+                stope.putIfAbsent(kljuc, p.stopa());
+                bezPdv = bezPdv.add(p.promjena());
+            }
+        }
         var pdvPoStopama = new ArrayList<PdvPoStopi>();
         var pdv = BigDecimal.ZERO.setScale(2);
         for (var e : osnovice.entrySet()) {
@@ -68,11 +82,25 @@ public record Iznosi(
         }
 
         var placeno = placeniIznos == null ? BigDecimal.ZERO.setScale(2) : centi(placeniIznos);
-        var sPdv = zbrojNeto.add(pdv);
-        return new Iznosi(pdvPoStopama, zbrojNeto, zbrojNeto, pdv, sPdv, placeno, sPdv.subtract(placeno));
+        var sPdv = bezPdv.add(pdv);
+        return new Iznosi(pdvPoStopama, zbrojNeto, bezPdv, pdv, sPdv, placeno, sPdv.subtract(placeno));
     }
 
-    private static BigDecimal centi(BigDecimal iznos) {
+    Iznosi podmireno() {
+        return new Iznosi(pdvPoStopama, zbrojNeto, iznosBezPdv, pdv, iznosSPdv, iznosSPdv, BigDecimal.ZERO.setScale(2));
+    }
+
+    static BigDecimal neto(StavkaRacuna stavka, int redak, List<Prilagodba> prilagodbe) {
+        var neto = stavka.neto();
+        for (var p : prilagodbe) {
+            if (p.redak() == redak) {
+                neto = neto.add(p.promjena());
+            }
+        }
+        return neto;
+    }
+
+    static BigDecimal centi(BigDecimal iznos) {
         try {
             return iznos.setScale(2, RoundingMode.UNNECESSARY);
         } catch (ArithmeticException e) {
