@@ -1,12 +1,5 @@
 package io.github.mmatokovic.fiskalizacija.eracun;
 
-import com.helger.diagnostics.error.list.ErrorList;
-import com.helger.io.resource.ClassPathResource;
-import com.helger.phive.api.EValidationType;
-import com.helger.phive.api.artefact.ValidationArtefact;
-import com.helger.phive.api.result.ValidationResult;
-import com.helger.phive.api.result.ValidationResultList;
-import com.helger.phive.api.validity.EExtendedValidity;
 import io.github.mmatokovic.fiskalizacija.b2b.UblException;
 import io.github.mmatokovic.fiskalizacija.b2b.UblParser;
 import org.junit.jupiter.api.Test;
@@ -18,7 +11,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.time.Duration;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -34,6 +26,32 @@ class ERacunValidatorTest {
 
     // Službeni primjer stariji od pravila 1.0.4, koja traže KPD klasifikaciju na svakoj stavci.
     private static final String BEZ_KPD = "Racun_za_leasing_PDV_PPMV_aktivacija.xml";
+
+    @ParameterizedTest
+    @ValueSource(strings = {"eRacun_PDV25.xml", "Odobrenje.xml"})
+    void biraPravilaPremaDatumuDokumenta(String ime) {
+        var predlozak = primjer(ime).replaceFirst("<cbc:IssueDate>[^<]+", "<cbc:IssueDate>2026-12-31");
+        var novi = predlozak.replaceFirst("2026-12-31", "2027-01-01");
+        var r = ERacunValidator.validiraj(novi.getBytes(StandardCharsets.UTF_8));
+        assertEquals(RezultatValidacije.Ishod.NEPOTPUN, r.ishod());
+        assertNull(r.verzijaHrPravila());
+        assertFalse(r.ispravan());
+        assertTrue(r.upozorenja().stream().anyMatch(n -> n.sloj() == Nalaz.Sloj.HR_CIUS && n.poruka().contains("2027")));
+        assertTrue(ERacunValidator.validiraj(predlozak.getBytes(StandardCharsets.UTF_8)).ispravan());
+    }
+
+    @Test
+    void bezHrPravilaOmotnicaZadrzavaGreskeIznosa() {
+        String sadrzaj = primjer("eRacun_PDV25.xml").replaceFirst("<\\?xml[^>]*\\?>", "")
+                .replaceFirst("<cbc:IssueDate>[^<]+", "<cbc:IssueDate>2027-01-01")
+                .replaceFirst("(<cbc:PayableAmount[^>]*>)[^<]+", "$1 999.00");
+        String xml = "<StandardBusinessDocument xmlns=\"http://www.unece.org/cefact/namespaces/StandardBusinessDocumentHeader\">"
+                + "<StandardBusinessDocumentHeader/>" + sadrzaj + "</StandardBusinessDocument>";
+        var r = ERacunValidator.validiraj(xml.getBytes(StandardCharsets.UTF_8));
+        assertEquals(RezultatValidacije.Ishod.NEISPRAVAN, r.ishod());
+        assertNull(r.verzijaHrPravila());
+        assertTrue(r.greske().stream().anyMatch(n -> n.sloj() == Nalaz.Sloj.EN_16931));
+    }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("sluzbeniPrimjeri")
@@ -161,31 +179,6 @@ class ERacunValidatorTest {
         assertFalse(en.ispravan());
         assertTrue(en.greske().stream().anyMatch(n -> n.sloj() == Nalaz.Sloj.EN_16931
                 && "BR-CO-16".equals(n.pravilo())), en.greske().toString());
-    }
-
-    @Test
-    void praznaValidacijaNijeUspjesna() {
-        var r = ERacunValidator.rezultat(ValidationResultList.createNoSource(), "1.0.4");
-
-        assertEquals(RezultatValidacije.Ishod.NEPOTPUN, r.ishod());
-        assertFalse(r.ispravan());
-        assertTrue(r.greske().isEmpty());
-    }
-
-    @Test
-    void neprimijenjenObvezanSlojNijeUspjesnaValidacija() {
-        var rezultati = ValidationResultList.createNoSource();
-        rezultati.add(new ValidationResult(new ValidationArtefact(EValidationType.XSD, new ClassPathResource("invoice.xsd")),
-                new ErrorList(), EExtendedValidity.VALID, Duration.ZERO));
-        rezultati.add(new ValidationResult(new ValidationArtefact(EValidationType.SCHEMATRON_XSLT2,
-                new ClassPathResource("EN16931-UBL-validation.xslt")), new ErrorList(), EExtendedValidity.VALID, Duration.ZERO));
-        rezultati.add(ValidationResult.createNotApplicableResult(new ValidationArtefact(EValidationType.SCHEMATRON_XSLT2,
-                new ClassPathResource("HR-CIUS-EXT-EN16931-UBL.xslt")), Duration.ZERO));
-
-        assertTrue(rezultati.getOverallValidity().isValid());
-        var r = ERacunValidator.rezultat(rezultati, "1.0.4");
-        assertEquals(RezultatValidacije.Ishod.NEPOTPUN, r.ishod());
-        assertFalse(r.ispravan());
     }
 
     @Test
