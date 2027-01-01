@@ -169,6 +169,25 @@ var greske = new ArrayList<String>();
 Racun racun = UblParser.racun(xml, greske);
 ```
 
+## Generating UBL
+
+On `main`, `fiskalizacija-eracun` generates unsigned UBL 2.1 invoices (P1, 380) in EUR for two
+Croatian VAT payers. Supply two `ERacun.Stranka` instances, an `ERacun.Operater` and the seller's IBAN.
+Use category S at 5%, 13% or 25%, without allowances or charges. Validate the bytes before exchange.
+
+```java
+var stavka = StavkaRacuna.sPdv("Proizvod", BigDecimal.ONE, "H87",
+        new BigDecimal("100.00"), BigDecimal.valueOf(25), "62.20.20");
+var racun = new ERacun("1-P1-1", LocalDate.of(2026, 12, 1), LocalTime.NOON,
+        LocalDate.of(2026, 12, 31), null, izdavatelj, primatelj, operater,
+        new ERacun.Placanje(iban, "Opis plaćanja", "HR00 123456"), List.of(stavka));
+byte[] xml = UblGenerator.generiraj(racun);
+var rezultat = ERacunValidator.validiraj(xml);
+if (rezultat.ispravan()) {
+    var podaci = UblParser.racun(xml);
+}
+```
+
 ## Validation results
 
 `UblParser` maps fields. It requires one BT-5 and checks currencyID and decimal syntax for mapped amounts.

@@ -12,7 +12,7 @@
 
     <artifactId>fiskalizacija-eracun</artifactId>
     <name>fiskalizacija-eracun</name>
-    <description>UBL 2.1 eRačun po HR CIUS-u: validacija i izračun iznosa</description>
+    <description>Izrada i validacija UBL 2.1 eRačuna po HR CIUS-u</description>
 
     <dependencies>
         <dependency>
@@ -23,6 +23,10 @@
         <dependency>
             <groupId>com.helger.phive.rules</groupId>
             <artifactId>phive-rules-eracun</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.helger.ubl</groupId>
+            <artifactId>ph-ubl21</artifactId>
         </dependency>
         <dependency>
             <groupId>com.helger.ubl</groupId>

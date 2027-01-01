@@ -1,0 +1,72 @@
+package io.github.mmatokovic.fiskalizacija.eracun;
+
+import io.github.mmatokovic.fiskalizacija.b2b.UblParser;
+import org.junit.jupiter.api.Test;
+
+import javax.xml.parsers.DocumentBuilderFactory;
+import java.io.ByteArrayInputStream;
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+
+class UblGeneratorTest {
+
+    @Test
+    void generiraRacunPdv25() throws Exception {
+        var stavka = StavkaRacuna.sPdv("Proizvod", BigDecimal.ONE, "H87", new BigDecimal("100.00"),
+                BigDecimal.valueOf(25), "62.20.20");
+        byte[] xml = UblGenerator.generiraj(racun(stavka));
+
+        var rezultat = ERacunValidator.validiraj(xml);
+        assertThat(rezultat.ishod()).as("%s", rezultat.nalazi()).isEqualTo(RezultatValidacije.Ishod.ISPRAVAN);
+        var primjer = Primjeri.primjer("eRacun_PDV25.xml").getBytes(StandardCharsets.UTF_8);
+        assertThat(UblParser.racun(xml)).usingRecursiveComparison()
+                .withComparatorForType(BigDecimal::compareTo, BigDecimal.class)
+                .isEqualTo(UblParser.racun(primjer));
+
+        var dokument = DocumentBuilderFactory.newDefaultNSInstance().newDocumentBuilder().parse(new ByteArrayInputStream(xml));
+        String cbc = "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2";
+        assertThat(dokument.getElementsByTagNameNS(cbc, "IssueTime").item(0).getTextContent()).isEqualTo("12:00:00");
+        assertThat(dokument.getElementsByTagNameNS(cbc, "PaymentID").item(0).getTextContent()).isEqualTo("HR00 123456");
+    }
+
+    @Test
+    void grupiraStavkePoStopi() {
+        var prva = StavkaRacuna.sPdv("Čaj & kava", BigDecimal.TWO, "H87", BigDecimal.TEN,
+                new BigDecimal("13.0"), "62.20.20");
+        var druga = StavkaRacuna.sPdv("Proizvod", BigDecimal.ONE, "H87", BigDecimal.TEN,
+                BigDecimal.valueOf(5), "62.20.20");
+        byte[] xml = UblGenerator.generiraj(racun(prva, druga, prva));
+
+        var rezultat = ERacunValidator.validiraj(xml);
+        assertThat(rezultat.ispravan()).as("%s", rezultat.nalazi()).isTrue();
+        var procitani = UblParser.racun(xml);
+        assertThat(procitani.stavke()).hasSize(3);
+        assertThat(procitani.stavke().getFirst().artiklNaziv()).isEqualTo("Čaj & kava");
+        assertThat(procitani.raspodjelaPdv()).hasSize(2);
+        assertThat(procitani.ukupanIznos().iznosSPdv()).isEqualByComparingTo("55.70");
+    }
+
+    @Test
+    void odbijaNepodrzanuKategoriju() {
+        var stavka = new StavkaRacuna("Proizvod", BigDecimal.ONE, "H87", BigDecimal.TEN,
+                null, KategorijaPdv.O, null, "62.20.20");
+        assertThatIllegalArgumentException().isThrownBy(() -> UblGenerator.generiraj(racun(stavka)));
+    }
+
+    private static ERacun racun(StavkaRacuna... stavke) {
+        return new ERacun("1-P1-1", LocalDate.of(2026, 12, 1), LocalTime.NOON,
+                LocalDate.of(2026, 12, 31), LocalDate.of(2026, 9, 25),
+                new ERacun.Stranka("TVRTKA A d.o.o.", "12345678903", "Ulica 1", "ZAGREB", "10000",
+                        "Osnovano na trgovačkom sudu, temeljni kapital"),
+                new ERacun.Stranka("Tvrtka B d.o.o.", "11111111119", "Ulica 2", "RIJEKA", "51000", null),
+                new ERacun.Operater("Operater1", "12345678903"),
+                new ERacun.Placanje("HRXXXXXXXXXXXXXXXX", "Opis plaćanja", "HR00 123456"),
+                List.of(stavke));
+    }
+}

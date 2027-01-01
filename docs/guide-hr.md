@@ -176,6 +176,26 @@ var greske = new ArrayList<String>();
 Racun racun = UblParser.racun(xml, greske);
 ```
 
+## Izrada UBL-a
+
+Na grani `main` modul `fiskalizacija-eracun` izrađuje nepotpisane UBL 2.1 račune (P1, 380) u eurima
+za dva hrvatska obveznika PDV-a. Pripremite izdavatelja i primatelja (`ERacun.Stranka`), operatera
+(`ERacun.Operater`) i IBAN izdavatelja. Koristite kategoriju S sa stopom 5, 13 ili 25 % bez popusta
+i dodatnih troškova. Prije razmjene provjerite generirani XML.
+
+```java
+var stavka = StavkaRacuna.sPdv("Proizvod", BigDecimal.ONE, "H87",
+        new BigDecimal("100.00"), BigDecimal.valueOf(25), "62.20.20");
+var racun = new ERacun("1-P1-1", LocalDate.of(2026, 12, 1), LocalTime.NOON,
+        LocalDate.of(2026, 12, 31), null, izdavatelj, primatelj, operater,
+        new ERacun.Placanje(iban, "Opis plaćanja", "HR00 123456"), List.of(stavka));
+byte[] xml = UblGenerator.generiraj(racun);
+var rezultat = ERacunValidator.validiraj(xml);
+if (rezultat.ispravan()) {
+    var podaci = UblParser.racun(xml);
+}
+```
+
 ## Rezultati validacije
 
 `UblParser` preslikava polja. Traži jedan BT-5 i provjerava currencyID i decimalni zapis prenesenih iznosa.

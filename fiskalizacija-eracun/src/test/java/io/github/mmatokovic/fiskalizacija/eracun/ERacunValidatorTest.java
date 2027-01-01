@@ -16,16 +16,14 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
-import java.util.Objects;
 import java.util.stream.Stream;
 
+import static io.github.mmatokovic.fiskalizacija.eracun.Primjeri.primjer;
+import static io.github.mmatokovic.fiskalizacija.eracun.Primjeri.putanja;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -238,29 +236,5 @@ class ERacunValidatorTest {
         assertTrue(r.greske().getFirst().poruka().startsWith("Neispravan XML:"));
         assertEquals(Nalaz.Sloj.XML, r.greske().getFirst().sloj());
         assertNull(r.verzijaHrPravila());
-    }
-
-    private static String primjer(String ime) {
-        try {
-            return uskladi(Files.readString(putanja("/primjeri/eracuni/" + ime)));
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
-    }
-
-    /**
-     * Službeni primjeri datirani su 2025., a HR-BR-40 traži datum izdavanja od 2026., i koriste OIB 12345678901 s
-     * neispravnom kontrolnom znamenkom (HR-BR-9, HR-BR-53).
-     */
-    private static String uskladi(String xml) {
-        return xml.replace(">2025-", ">2026-").replace("12345678901", "12345678903");
-    }
-
-    private static Path putanja(String resurs) {
-        try {
-            return Path.of(Objects.requireNonNull(ERacunValidatorTest.class.getResource(resurs), resurs).toURI());
-        } catch (URISyntaxException e) {
-            throw new IllegalStateException(e);
-        }
     }
 }
