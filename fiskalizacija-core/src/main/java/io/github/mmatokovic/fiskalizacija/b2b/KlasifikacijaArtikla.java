@@ -7,5 +7,8 @@ package io.github.mmatokovic.fiskalizacija.b2b;
  * @param identifikatorSheme         oznaka sheme klasifikacije (BT-158-1)
  * @param verzijaSheme               verzija sheme (BT-158-2), ili {@code null}
  */
-public record KlasifikacijaArtikla(String identifikatorKlasifikacije, String identifikatorSheme, String verzijaSheme) {
+public record KlasifikacijaArtikla(
+        String identifikatorKlasifikacije,
+        String identifikatorSheme,
+        String verzijaSheme) {
 }

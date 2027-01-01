@@ -9,7 +9,9 @@ import java.util.List;
  * @param redovno datumi od kojih vrijede redovna radna vremena koja se brišu
  * @param iznimke datumi iznimaka koje se brišu
  */
-public record BrisanjeRadnogVremena(List<LocalDate> redovno, List<LocalDate> iznimke) {
+public record BrisanjeRadnogVremena(
+        List<LocalDate> redovno,
+        List<LocalDate> iznimke) {
 
     public BrisanjeRadnogVremena {
         redovno = redovno == null ? List.of() : List.copyOf(redovno);

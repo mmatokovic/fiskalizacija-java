@@ -43,7 +43,11 @@ public final class B2cZahtjevi {
     }
 
     /** Nepotpisani zahtjev: {@code id} je vrijednost atributa {@code Id}, {@code idPoruke} UUID iz zaglavlja. */
-    public record Zahtjev(Document dokument, Element element, String id, String idPoruke) {
+    public record Zahtjev(
+            Document dokument,
+            Element element,
+            String id,
+            String idPoruke) {
     }
 
     public static Zahtjev racun(Racun racun, String zastKod, Clock sat) {

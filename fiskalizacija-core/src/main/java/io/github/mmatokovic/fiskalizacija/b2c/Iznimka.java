@@ -9,7 +9,12 @@ import java.util.Objects;
  * @param drugiDioOd ili {@code null} za jednokratno
  * @param drugiDioDo ili {@code null} za jednokratno
  */
-public record Iznimka(LocalDate datum, String radnoVrijemeOd, String radnoVrijemeDo, String drugiDioOd, String drugiDioDo) {
+public record Iznimka(
+        LocalDate datum,
+        String radnoVrijemeOd,
+        String radnoVrijemeDo,
+        String drugiDioOd,
+        String drugiDioDo) {
 
     public Iznimka {
         Objects.requireNonNull(datum, "datum");

@@ -9,7 +9,10 @@ import java.util.Objects;
  * @param oznPosPr oznaka poslovnog prostora prijavljena u ePoreznoj
  * @param oznNapUr oznaka naplatnog uređaja, samo znamenke
  */
-public record BrojRacuna(String brOznRac, String oznPosPr, String oznNapUr) {
+public record BrojRacuna(
+        String brOznRac,
+        String oznPosPr,
+        String oznNapUr) {
 
     public BrojRacuna {
         Objects.requireNonNull(brOznRac, "brOznRac");

@@ -22,7 +22,9 @@ public final class Subjekt {
     private Subjekt() {
     }
 
-    public record Atribut(String tip, String vrijednost) {
+    public record Atribut(
+            String tip,
+            String vrijednost) {
     }
 
     public static String ime(X509Certificate c) {

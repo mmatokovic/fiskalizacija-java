@@ -32,7 +32,9 @@ public record FiskalizacijaProperties(
      * @param timeout najdulje čekanje na spajanje i na odgovor, npr. 30s; broj bez jedinice su sekunde; zadano
      *                30 sekundi
      */
-    public record Klijent(String adresa, @DurationUnit(ChronoUnit.SECONDS) Duration timeout) {
+    public record Klijent(
+            String adresa,
+            @DurationUnit(ChronoUnit.SECONDS) Duration timeout) {
     }
 
     @Override

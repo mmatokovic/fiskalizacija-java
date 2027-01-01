@@ -80,6 +80,8 @@ public record Iznosi(
         }
     }
 
-    private record Kljuc(KategorijaPdv kategorija, BigDecimal stopa) {
+    private record Kljuc(
+            KategorijaPdv kategorija,
+            BigDecimal stopa) {
     }
 }

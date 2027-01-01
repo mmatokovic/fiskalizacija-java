@@ -10,5 +10,9 @@ import java.math.BigDecimal;
  * @param osnovica   zbroj neto iznosa stavki te kategorije i stope (BT-116)
  * @param iznos      PDV na osnovicu, zaokružen na cent (BT-117)
  */
-public record PdvPoStopi(KategorijaPdv kategorija, BigDecimal stopa, BigDecimal osnovica, BigDecimal iznos) {
+public record PdvPoStopi(
+        KategorijaPdv kategorija,
+        BigDecimal stopa,
+        BigDecimal osnovica,
+        BigDecimal iznos) {
 }

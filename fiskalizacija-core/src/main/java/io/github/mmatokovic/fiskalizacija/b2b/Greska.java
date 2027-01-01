@@ -7,7 +7,10 @@ package io.github.mmatokovic.fiskalizacija.b2b;
  * @param redniBrojZapisa redni broj zapisa u poruci na koji se greška odnosi, ili {@code null}
  * @param opis            opis greške
  */
-public record Greska(String sifra, Integer redniBrojZapisa, String opis) {
+public record Greska(
+        String sifra,
+        Integer redniBrojZapisa,
+        String opis) {
 
     @Override
     public String toString() {

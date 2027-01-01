@@ -10,7 +10,10 @@ import java.util.Objects;
  * @param verzijaHrPravila odabrana verzija HR CIUS pravila, ili {@code null} ako pravila nisu odabrana
  * @param ishod ukupni ishod, uključujući nedovršenu validaciju
  */
-public record RezultatValidacije(List<Nalaz> nalazi, String verzijaHrPravila, Ishod ishod) {
+public record RezultatValidacije(
+        List<Nalaz> nalazi,
+        String verzijaHrPravila,
+        Ishod ishod) {
 
     public RezultatValidacije {
         nalazi = List.copyOf(nalazi);

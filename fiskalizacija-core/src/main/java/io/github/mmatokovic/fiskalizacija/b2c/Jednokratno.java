@@ -9,7 +9,10 @@ import java.util.Objects;
  * @param radnoVrijemeOd {@code HH:mm}
  * @param radnoVrijemeDo {@code HH:mm}, najviše {@code 24:00}
  */
-public record Jednokratno(int danUTjednu, String radnoVrijemeOd, String radnoVrijemeDo) {
+public record Jednokratno(
+        int danUTjednu,
+        String radnoVrijemeOd,
+        String radnoVrijemeDo) {
 
     public Jednokratno {
         Objects.requireNonNull(radnoVrijemeOd, "radnoVrijemeOd");
