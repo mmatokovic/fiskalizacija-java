@@ -42,7 +42,9 @@ public class FiskalizacijaAutoConfiguration {
         var lozinka = Objects.requireNonNull(properties.lozinka(), "Postavite fiskalizacija.lozinka");
         var certifikat = ApplicationResourceLoader.get(resourceLoader, true).getResource(properties.certifikat());
         try (var in = certifikat.getInputStream()) {
-            return Potpisivac.izP12(in, lozinka.toCharArray());
+            return properties.alias() == null
+                    ? Potpisivac.izP12(in, lozinka.toCharArray())
+                    : Potpisivac.izP12(in, lozinka.toCharArray(), properties.alias());
         } catch (IOException e) {
             throw new UncheckedIOException("Ne mogu pročitati " + certifikat, e);
         }

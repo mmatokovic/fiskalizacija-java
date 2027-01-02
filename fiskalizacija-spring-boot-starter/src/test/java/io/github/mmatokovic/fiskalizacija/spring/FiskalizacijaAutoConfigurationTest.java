@@ -72,6 +72,15 @@ class FiskalizacijaAutoConfigurationTest {
     }
 
     @Test
+    void odabireKljucPoAliasu() {
+        konfiguriran.withPropertyValues("fiskalizacija.alias=test")
+                .run(ctx -> assertThat(ctx).hasNotFailed().hasSingleBean(Potpisivac.class));
+        konfiguriran.withPropertyValues("fiskalizacija.alias=nepostojeci")
+                .run(ctx -> assertThat(ctx).hasFailed().getFailure().rootCause()
+                        .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Alias"));
+    }
+
+    @Test
     void sCertifikatomStvaraKlijente() {
         konfiguriran.run(ctx -> assertThat(ctx).hasNotFailed()
                 .hasSingleBean(Potpisivac.class)
