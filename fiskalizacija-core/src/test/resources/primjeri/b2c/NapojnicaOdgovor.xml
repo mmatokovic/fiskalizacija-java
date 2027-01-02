@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Prilagođeno prema specifikaciji v2.7, str. 139. Test postavlja IdPoruke i potpis. -->
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+    <soap:Body>
+        <tns:NapojnicaOdgovor xmlns:tns="http://www.apis-it.hr/fin/2012/types/f73" Id="G0x7f471a71d100-4D">
+            <tns:Zaglavlje>
+                <tns:IdPoruke>ID_PORUKE</tns:IdPoruke>
+                <tns:DatumVrijeme>19.07.2023T08:48:14</tns:DatumVrijeme>
+            </tns:Zaglavlje>
+            <tns:PorukaOdgovora>
+                <tns:SifraPoruke>p002</tns:SifraPoruke>
+                <tns:Poruka>Uspješna dostava podataka o napojnici.</tns:Poruka>
+            </tns:PorukaOdgovora>
+        </tns:NapojnicaOdgovor>
+    </soap:Body>
+</soap:Envelope>

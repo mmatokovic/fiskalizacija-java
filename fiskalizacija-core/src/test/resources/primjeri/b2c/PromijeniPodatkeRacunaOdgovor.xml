@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Prilagođeno prema specifikaciji v2.7, str. 159. Test postavlja IdPoruke i potpis. -->
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+    <soap:Body>
+        <tns:PromijeniPodatkeRacunaOdgovor xmlns:tns="http://www.apis-it.hr/fin/2012/types/f73" Id="G0x7f4b6bf22900-4D">
+            <tns:Zaglavlje>
+                <tns:IdPoruke>ID_PORUKE</tns:IdPoruke>
+                <tns:DatumVrijeme>05.12.2025T13:02:27</tns:DatumVrijeme>
+            </tns:Zaglavlje>
+            <tns:PorukaOdgovora>
+                <tns:SifraPoruke>p005</tns:SifraPoruke>
+                <tns:Poruka>Uspješna prijava promjene podataka računa.</tns:Poruka>
+            </tns:PorukaOdgovora>
+        </tns:PromijeniPodatkeRacunaOdgovor>
+    </soap:Body>
+</soap:Envelope>

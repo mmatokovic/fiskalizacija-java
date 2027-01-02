@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Prilagođeno prema specifikaciji v2.7, str. 123. Test postavlja IdPoruke i potpis. P001 je usklađen s poljem SifraPorukeType (p001). -->
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+    <soap:Body>
+        <tns:PromijeniNacPlacOdgovor xmlns:tns="http://www.apis-it.hr/fin/2012/types/f73" Id="G0x7f45bbcea0f8-4D">
+            <tns:Zaglavlje>
+                <tns:IdPoruke>ID_PORUKE</tns:IdPoruke>
+                <tns:DatumVrijeme>25.11.2021T12:06:03</tns:DatumVrijeme>
+            </tns:Zaglavlje>
+            <tns:PorukaOdgovora>
+                <tns:SifraPoruke>p001</tns:SifraPoruke>
+                <tns:Poruka>Uspješna prijava promjene načina plaćanja.</tns:Poruka>
+            </tns:PorukaOdgovora>
+        </tns:PromijeniNacPlacOdgovor>
+    </soap:Body>
+</soap:Envelope>

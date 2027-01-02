@@ -109,6 +109,7 @@ public final class B2cClient implements AutoCloseable {
      */
     public Rezultat promijeniNacPlac(Racun racun, NacinPlacanja promijenjeniNacinPlac) {
         Objects.requireNonNull(promijenjeniNacinPlac, "promijenjeniNacinPlac");
+        Racun.provjeriPlacanje(promijenjeniNacinPlac, racun.oibPrimateljaRacuna());
         String zastKod = zastKod(racun);
         return posalji(B2cZahtjevi.promijeniNacPlac(racun, zastKod, promijenjeniNacinPlac, postavke.sat()), zastKod, "promijeniNacPlac",
                 "PromijeniNacPlacOdgovor");
@@ -125,6 +126,7 @@ public final class B2cClient implements AutoCloseable {
      */
     public Rezultat promijeniPodatkeRacuna(Racun racun, NacinPlacanja nacinPlac, String oibPrimateljaRacuna) {
         Objects.requireNonNull(nacinPlac, "nacinPlac");
+        Racun.provjeriPlacanje(nacinPlac, oibPrimateljaRacuna);
         String zastKod = zastKod(racun);
         return posalji(B2cZahtjevi.promijeniPodatkeRacuna(racun, zastKod, nacinPlac, oibPrimateljaRacuna, postavke.sat()), zastKod,
                 "promijeniPodatkeRacuna", "PromijeniPodatkeRacunaOdgovor");
@@ -251,11 +253,11 @@ public final class B2cClient implements AutoCloseable {
                 case "RacunOdgovor" -> jir != null;
                 case "DohvatiRadnoVrijemeOdgovor" -> radnoVrijeme != null;
                 case "PrijaviRadnoVrijemeZaPoslovniceOdgovor" -> !poslovnice.isEmpty();
-                case "PromijeniNacPlacOdgovor", "PromijeniPodatkeRacunaOdgovor" ->
-                        poruka != null && "p001".equals(poruka.sifraPoruke());
+                case "PromijeniNacPlacOdgovor" -> poruka != null && "p001".equals(poruka.sifraPoruke());
+                case "PromijeniPodatkeRacunaOdgovor" -> poruka != null && "p005".equals(poruka.sifraPoruke());
                 case "NapojnicaOdgovor" -> poruka != null && "p002".equals(poruka.sifraPoruke());
-                case "PrijaviRadnoVrijemeOdgovor", "ObrisiRadnoVrijemeOdgovor" ->
-                        poruka != null && "p003".equals(poruka.sifraPoruke());
+                case "PrijaviRadnoVrijemeOdgovor" -> poruka != null && "p003".equals(poruka.sifraPoruke());
+                case "ObrisiRadnoVrijemeOdgovor" -> poruka != null && "p004".equals(poruka.sifraPoruke());
                 default -> false;
             };
             if (brojPotvrda != 1 || !potvrda) {

@@ -66,19 +66,48 @@ public final class B2cOdgovori {
     private static boolean ispravnaProvjera(Element zahtjev, Element odgovor) {
         var poslan = Xml.dijete(zahtjev, "Racun");
         var vracen = Xml.dijete(odgovor, "Racun");
-        if (!jednoznacno(odgovor, "Racun") || !istiPodaci(poslan, vracen, "Oib", "DatVrijeme", "ZastKod",
-                        "NacinPlac", "OibOper", "OznSlijed")
-                || !jednoznacno(vracen, "BrRac", "IznosUkupno")
-                || !istiPodaci(Xml.dijete(poslan, "BrRac"), Xml.dijete(vracen, "BrRac"), "BrOznRac", "OznPosPr", "OznNapUr")) {
-            return false;
-        }
-        String iznos = Xml.tekst(vracen, "IznosUkupno");
-        if (iznos == null || !iznos.matches("[+-]?[0-9]{1,15}[.][0-9]{2}")
-                || new BigDecimal(iznos).compareTo(new BigDecimal(Xml.tekst(poslan, "IznosUkupno"))) != 0) {
-            return false;
-        }
+        return jednoznacno(odgovor, "Racun") && istiRacun(poslan, vracen) && ispravneSifre(odgovor, true);
+    }
 
-        return ispravneSifre(odgovor, true);
+    // Provjera vraća cijeli račun iz zahtjeva (§2.5.3).
+    private static boolean istiRacun(Element poslan, Element vracen) {
+        if (!B2cZahtjevi.NS_F73.equals(vracen.getNamespaceURI()) || !poslan.getLocalName().equals(vracen.getLocalName())) {
+            return false;
+        }
+        var poslani = elementi(poslan);
+        var vraceni = elementi(vracen);
+        if (poslani.size() != vraceni.size()) {
+            return false;
+        }
+        for (int i = 0; i < poslani.size(); i++) {
+            if (!istiRacun(poslani.get(i), vraceni.get(i))) {
+                return false;
+            }
+        }
+        if (!poslani.isEmpty()) {
+            return true;
+        }
+        String trazeno = poslan.getTextContent().trim();
+        String dobiveno = vracen.getTextContent().trim();
+        return switch (poslan.getLocalName()) {
+            case "USustPdv", "NakDost" -> trazeno.equals(dobiveno)
+                    || ("true".equals(trazeno) ? "1" : "0").equals(dobiveno);
+            case "Stopa", "Osnovica", "Iznos", "IznosN", "IznosOslobPdv", "IznosMarza", "IznosNePodlOpor", "IznosUkupno" -> {
+                var oblik = "Stopa".equals(poslan.getLocalName()) ? "[+-]?[0-9]{1,3}[.][0-9]{2}" : "[+-]?[0-9]{1,15}[.][0-9]{2}";
+                yield dobiveno.matches(oblik) && new BigDecimal(dobiveno).compareTo(new BigDecimal(trazeno)) == 0;
+            }
+            default -> trazeno.equals(dobiveno);
+        };
+    }
+
+    private static List<Element> elementi(Element roditelj) {
+        var elementi = new ArrayList<Element>();
+        for (var n = roditelj.getFirstChild(); n != null; n = n.getNextSibling()) {
+            if (n instanceof Element e) {
+                elementi.add(e);
+            }
+        }
+        return elementi;
     }
 
     // f73 propisuje sXXX, ali provjera vraća i vXXX.

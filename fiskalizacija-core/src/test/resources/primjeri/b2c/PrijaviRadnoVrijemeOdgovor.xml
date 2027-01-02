@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Prilagođeno prema specifikaciji v2.7, str. 177. Test postavlja IdPoruke i potpis. -->
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+    <soap:Body>
+        <fis:PrijaviRadnoVrijemeOdgovor xmlns:fis="http://www.apis-it.hr/fin/2012/types/f73" Id="G0x7f4b1ea21950-5D">
+            <fis:Zaglavlje>
+                <fis:IdPoruke>ID_PORUKE</fis:IdPoruke>
+                <fis:DatumVrijeme>08.12.2025T13:51:38</fis:DatumVrijeme>
+            </fis:Zaglavlje>
+            <fis:PorukaOdgovora>
+                <fis:SifraPoruke>p003</fis:SifraPoruke>
+                <fis:Poruka>Uspješna prijava radnog vremena.</fis:Poruka>
+            </fis:PorukaOdgovora>
+        </fis:PrijaviRadnoVrijemeOdgovor>
+    </soap:Body>
+</soap:Envelope>

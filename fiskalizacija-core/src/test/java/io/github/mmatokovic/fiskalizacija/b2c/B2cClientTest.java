@@ -126,8 +126,12 @@ class B2cClientTest {
     }
 
     private String provjeraOdgovor(String sifra) {
-        var racun = osnovniRacun().build();
-        var z = B2cZahtjevi.provjera(racun, Zki.izracunaj(potpisivac, racun), Primjeri.SAT);
+        return provjeraOdgovor(osnovniRacun().build(), sifra);
+    }
+
+    private String provjeraOdgovor(Racun racun, String sifra) {
+        var zki = racun.zastKod() == null ? Zki.izracunaj(potpisivac, racun) : racun.zastKod();
+        var z = B2cZahtjevi.provjera(racun, zki, Primjeri.SAT);
         return Xml.serijaliziraj(z.dokument()).replace(z.idPoruke(), "ID_PORUKE")
                 .replace("ProvjeraZahtjev", "ProvjeraOdgovor")
                 .replace("</tns:Racun>", "</tns:Racun><tns:Greske>" + zapis(sifra) + "</tns:Greske>");
@@ -228,11 +232,46 @@ class B2cClientTest {
     }
 
     @Test
+    void provjeraUsporedujeCijeliRacun() {
+        var racun = sluzbeniPrimjer();
+        var xml = provjeraOdgovor(racun, "v100");
+        try (var c = client()) {
+            odgovor = xml.replace(">true<", ">1<").replace(">false<", ">0<").replace(">10.00<", ">+010.00<");
+            assertThat(odgovor).isNotEqualTo(xml);
+            assertThat(c.provjeriRacun(racun).ishod()).isEqualTo(RezultatProvjere.Ishod.ISPRAVAN);
+            for (var polje : List.of("USustPdv", "NakDost", "Stopa", "Osnovica", "Iznos", "IznosN", "NazivN",
+                    "IznosOslobPdv", "IznosMarza", "IznosNePodlOpor", "ParagonBrRac", "SpecNamj")) {
+                odgovor = xml.replaceFirst("<tns:" + polje + ">[^<]+", "<tns:" + polje + ">0.00");
+                assertThat(odgovor).isNotEqualTo(xml);
+                assertThatThrownBy(() -> c.provjeriRacun(racun)).isInstanceOf(FiskalizacijaException.class);
+            }
+        }
+    }
+
+    @Test
+    void provjeraTraziIstiOibPrimatelja() {
+        var racun = osnovniRacun().oibPrimateljaRacuna("11111111119").build();
+        try (var c = client()) {
+            odgovor = provjeraOdgovor("v100");
+            assertThatThrownBy(() -> c.provjeriRacun(racun)).isInstanceOf(FiskalizacijaException.class);
+            odgovor = provjeraOdgovor(racun, "v100");
+            assertThatThrownBy(() -> c.provjeriRacun(osnovniRacun().build())).isInstanceOf(FiskalizacijaException.class);
+            odgovor = odgovor.replace("11111111119", "12345678903");
+            assertThatThrownBy(() -> c.provjeriRacun(racun)).isInstanceOf(FiskalizacijaException.class);
+        }
+    }
+
+    @Test
     void nejasnaProvjeraNijePozitivanRezultat() {
         var xml = provjeraOdgovor("v100");
         try (var c = client()) {
             for (var neispravan : List.of(
                     xml.replaceFirst("(?s)<tns:Racun>.*?</tns:Racun>", ""),
+                    xml.replace("<tns:USustPdv>true<", "<tns:USustPdv>false<"),
+                    xml.replace("<tns:NakDost>false<", "<tns:NakDost>true<"),
+                    xml.replace("<tns:Stopa>25.00<", "<tns:Stopa>0025.00<"),
+                    xml.replace("<tns:Iznos>2.50<", "<tns:Iznos>2.51<"),
+                    xml.replaceFirst("(?s)<tns:Pdv>.*?</tns:Pdv>", ""),
                     xml.replace("<tns:NacinPlac>G</tns:NacinPlac>", ""),
                     xml.replace("<tns:OibOper>12345678903<", "<tns:OibOper>11111111119<"),
                     xml.replaceFirst("<tns:OznSlijed>.*?</tns:OznSlijed>", ""),
@@ -424,14 +463,31 @@ class B2cClientTest {
     }
 
     @Test
+    void transakcijskoPlacanjeNeDopustaOibPrimatelja() {
+        var oib = "11111111119";
+        assertThatThrownBy(() -> osnovniRacun(NacinPlacanja.T).oibPrimateljaRacuna(oib).build())
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("181");
+        var racun = osnovniRacun().oibPrimateljaRacuna(oib).build();
+        try (var c = client()) {
+            assertThatThrownBy(() -> c.promijeniPodatkeRacuna(racun, NacinPlacanja.T, oib))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("181");
+            assertThatThrownBy(() -> c.promijeniNacPlac(racun, NacinPlacanja.T))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("181");
+            assertThat(primljeno).isEmpty();
+            odgovor = Primjeri.tekst("/primjeri/b2c/PromijeniPodatkeRacunaOdgovor.xml");
+            assertThat(c.promijeniPodatkeRacuna(racun, NacinPlacanja.T, null).prihvacen()).isTrue();
+        }
+    }
+
+    @Test
     void promjenaPodatakaSaljeOboPodatkaIPrazanOibZaBrisanje() throws Exception {
-        odgovor = odgovorSPorukom("PromijeniPodatkeRacunaOdgovor", "p001");
+        odgovor = Primjeri.tekst("/primjeri/b2c/PromijeniPodatkeRacunaOdgovor.xml");
         var racun = osnovniRacun().oibPrimateljaRacuna("11111111119").build();
 
         var rezultat = client().promijeniPodatkeRacuna(racun, NacinPlacanja.K, null);
 
         assertThat(rezultat.prihvacen()).isTrue();
-        assertThat(rezultat.poruka().sifraPoruke()).isEqualTo("p001");
+        assertThat(rezultat.poruka().sifraPoruke()).isEqualTo("p005");
         var poslanRacun = element(poslano(), "Racun");
         assertThat(tekst(poslanRacun, "NacinPlac")).isEqualTo("G");
         assertThat(tekst(poslanRacun, "OibPrimateljaRacuna")).isEqualTo("11111111119");
@@ -442,7 +498,7 @@ class B2cClientTest {
 
     @Test
     void promjenaNacinaPlacanja() throws Exception {
-        odgovor = odgovorSPorukom("PromijeniNacPlacOdgovor", "p001");
+        odgovor = Primjeri.tekst("/primjeri/b2c/PromijeniNacPlacOdgovor.xml");
 
         var rezultat = client().promijeniNacPlac(osnovniRacun().build(), NacinPlacanja.T);
 
@@ -452,7 +508,7 @@ class B2cClientTest {
 
     @Test
     void napojnicaSeSaljeUzPodatkeRacuna() throws Exception {
-        odgovor = odgovorSPorukom("NapojnicaOdgovor", "p002");
+        odgovor = Primjeri.tekst("/primjeri/b2c/NapojnicaOdgovor.xml");
 
         var rezultat = client().napojnica(osnovniRacun().build(), new Napojnica(new BigDecimal("2"), NacinPlacanja.K));
 
@@ -465,7 +521,7 @@ class B2cClientTest {
 
     @Test
     void prijavaRadnogVremenaIzSluzbenogPrimjera() throws Exception {
-        odgovor = odgovorSPorukom("PrijaviRadnoVrijemeOdgovor", "p003");
+        odgovor = Primjeri.tekst("/primjeri/b2c/PrijaviRadnoVrijemeOdgovor.xml");
         var radnoVrijeme = new RadnoVrijeme(
                 List.of(Redovno.jednokratno(LocalDate.of(2025, 6, 24), null, "Standardno radno vrijeme",
                         List.of(new Jednokratno(1, "08:00", "16:00")))),
@@ -485,7 +541,7 @@ class B2cClientTest {
 
     @Test
     void dvokratnaIznimkaIRedovnoPoDogovoruProlazeShemu() {
-        odgovor = odgovorSPorukom("PrijaviRadnoVrijemeOdgovor", "p003");
+        odgovor = Primjeri.tekst("/primjeri/b2c/PrijaviRadnoVrijemeOdgovor.xml");
         var radnoVrijeme = new RadnoVrijeme(
                 List.of(Redovno.poDogovoru(LocalDate.of(2026, 3, 5), null, null),
                         Redovno.dvokratno(LocalDate.of(2026, 3, 10), LocalDate.of(2026, 3, 31), null,
@@ -496,8 +552,30 @@ class B2cClientTest {
     }
 
     @Test
+    void potvrdaDrugeOperacijeNijePrihvat() {
+        var racun = osnovniRacun().build();
+        var datum = LocalDate.of(2026, 3, 10);
+        var brisanje = new BrisanjeRadnogVremena(List.of(datum), List.of());
+        var prijava = new RadnoVrijeme(List.of(Redovno.poDogovoru(datum, null, null)), List.of());
+        try (var c = client()) {
+            odgovor = Primjeri.tekst("/primjeri/b2c/PromijeniPodatkeRacunaOdgovor.xml").replace(">p005<", ">p001<");
+            assertThatThrownBy(() -> c.promijeniPodatkeRacuna(racun, NacinPlacanja.K, null))
+                    .isInstanceOf(FiskalizacijaException.class).hasMessageContaining("Neispravna potvrda");
+            odgovor = Primjeri.tekst("/primjeri/b2c/PromijeniNacPlacOdgovor.xml").replace(">p001<", ">p005<");
+            assertThatThrownBy(() -> c.promijeniNacPlac(racun, NacinPlacanja.K))
+                    .isInstanceOf(FiskalizacijaException.class).hasMessageContaining("Neispravna potvrda");
+            odgovor = Primjeri.tekst("/primjeri/b2c/ObrisiRadnoVrijemeOdgovor.xml").replace(">p004<", ">p003<");
+            assertThatThrownBy(() -> c.obrisiRadnoVrijeme("12345678901", "POS001", brisanje, "10987654321"))
+                    .isInstanceOf(FiskalizacijaException.class).hasMessageContaining("Neispravna potvrda");
+            odgovor = Primjeri.tekst("/primjeri/b2c/PrijaviRadnoVrijemeOdgovor.xml").replace(">p003<", ">p004<");
+            assertThatThrownBy(() -> c.prijaviRadnoVrijeme("12345678901", "POS001", prijava, "10987654321"))
+                    .isInstanceOf(FiskalizacijaException.class).hasMessageContaining("Neispravna potvrda");
+        }
+    }
+
+    @Test
     void brisanjeRadnogVremena() throws Exception {
-        odgovor = odgovorSPorukom("ObrisiRadnoVrijemeOdgovor", "p003");
+        odgovor = Primjeri.tekst("/primjeri/b2c/ObrisiRadnoVrijemeOdgovor.xml");
 
         var rezultat = client().obrisiRadnoVrijeme("12345678901", "POS001",
                 new BrisanjeRadnogVremena(List.of(LocalDate.of(2026, 3, 10)), List.of(LocalDate.of(2026, 3, 8))), "10987654321");
@@ -614,17 +692,13 @@ class B2cClientTest {
         return Xml.parsiraj(primljeno.get(0).getBody().utf8()).getDocumentElement();
     }
 
-    private static String odgovorSPorukom(String element, String sifra) {
-        return "<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body>"
-                + "<tns:" + element + " xmlns:tns=\"http://www.apis-it.hr/fin/2012/types/f73\" Id=\"G0x1\">"
-                + "<tns:Zaglavlje><tns:IdPoruke>ID_PORUKE</tns:IdPoruke><tns:DatumVrijeme>02.03.2026T10:30:16</tns:DatumVrijeme></tns:Zaglavlje>"
-                + "<tns:PorukaOdgovora><tns:SifraPoruke>" + sifra + "</tns:SifraPoruke><tns:Poruka>Uspjesno.</tns:Poruka></tns:PorukaOdgovora>"
-                + "</tns:" + element + "></soap:Body></soap:Envelope>";
+    private static Racun.Builder osnovniRacun() {
+        return osnovniRacun(NacinPlacanja.G);
     }
 
-    private static Racun.Builder osnovniRacun() {
+    private static Racun.Builder osnovniRacun(NacinPlacanja nacin) {
         return Racun.builder("12345678903", LocalDateTime.of(2026, 3, 2, 10, 30, 15), new BrojRacuna("1", "POSL1", "1"),
-                        new BigDecimal("12.50"), NacinPlacanja.G, "12345678903")
+                        new BigDecimal("12.50"), nacin, "12345678903")
                 .pdv(List.of(new Porez(new BigDecimal("25.00"), new BigDecimal("10.00"), new BigDecimal("2.50"))));
     }
 

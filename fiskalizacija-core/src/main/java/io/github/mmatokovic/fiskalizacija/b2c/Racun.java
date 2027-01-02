@@ -59,11 +59,18 @@ public record Racun(
         Objects.requireNonNull(brRac, "brRac");
         Objects.requireNonNull(iznosUkupno, "iznosUkupno");
         Objects.requireNonNull(nacinPlac, "nacinPlac");
+        provjeriPlacanje(nacinPlac, oibPrimateljaRacuna);
         Objects.requireNonNull(oibOper, "oibOper");
         pdv = pdv == null ? List.of() : List.copyOf(pdv);
         pnp = pnp == null ? List.of() : List.copyOf(pnp);
         ostaliPor = ostaliPor == null ? List.of() : List.copyOf(ostaliPor);
         naknade = naknade == null ? List.of() : List.copyOf(naknade);
+    }
+
+    static void provjeriPlacanje(NacinPlacanja nacin, String oibPrimatelja) {
+        if (nacin == NacinPlacanja.T && oibPrimatelja != null && !oibPrimatelja.isBlank()) {
+            throw new IllegalArgumentException("OIB primatelja nije dopušten uz način plaćanja T (s013/181)");
+        }
     }
 
     @Override
