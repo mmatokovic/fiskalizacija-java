@@ -163,7 +163,8 @@ rezultat sa servisnom greškom. Poziv `ovlasteniOibi()` tada ili kod nepotvrđen
 Odgovor koji istodobno sadrži odbijanje i popis OIB-a uzrokuje `FiskalizacijaException`.
 
 Na grani `main` polja `idZahtjeva` i `prihvacenZahtjev` u B2B odgovoru smiju sadržavati samo tekst.
-Ugniježđeni element uzrokuje `FiskalizacijaException` čak i ako je potpis odgovora ispravan.
+Identifikator servisa mora biti UUID prema shemi. Neispravan UUID ili ugniježđeni element
+uzrokuje `FiskalizacijaException` čak i ako je potpis odgovora ispravan.
 
 ```java
 var rezultat = client.ovlastenjaFiskalizacije();
@@ -186,7 +187,9 @@ Svaki `cac:AllowanceCharge` na razini dokumenta mora imati točno jedan `cbc:Cha
 `cbc:CopyIndicator` prihvaćaju samo `true`, `false`, `1` ili `0`. Tolerantno čitanje prijavljuje neispravne
 indikatore, preskače popuste i troškove nepoznate vrste te za neispravnu oznaku kopije vraća `false`.
 
-Parser zahtijeva točno jedan ukupni PDV (BT-110) u valuti računa. Valjan EndpointID ne može zamijeniti neispravan OIB u polju CompanyID.
+Parser zahtijeva točno jedan ukupni PDV (BT-110) u valuti računa. Za izdavatelja izvan PDV-a
+čita OIB iz `CompanyID` u shemi `FRE` (BT-32), čak i kad je elektronička adresa GLN (`0088`).
+Ako je adresa OIB (`9934`), mora se podudarati s navedenim poreznim OIB-om.
 
 Za račune koje ne kontrolirate postoji tolerantno čitanje: greške se skupljaju, a polja koja se nisu mogla
 pročitati ostaju `null`.
@@ -378,11 +381,14 @@ i dohvata radnog vremena SDK čuva te greške i bez elementa `Racun` ili `Poslov
 Prije uporabe izvornih grešaka provjerite `potpisOdgovora()`. Potpisani `s002` daje `RezultatProvjere.Ishod.GRESKE`.
 Nepotvrđeni odgovor daje `NEPOTVRDEN`. Rezultat `vXXX` bez računa ostaje neispravan.
 
-Na grani `main` obje metode TEST provjere traže da se vraćeni `Racun` podudara s poslanim po OIB-u,
-vremenu izdavanja, svim trima dijelovima broja računa, ukupnom iznosu, ZKI-ju, načinu plaćanja,
-OIB-u operatera i oznaci slijednosti. Pozitivni v100 traži i
-isti ID poruke. Svaki zapis mora sadržavati jednu šifru i poruku u prostoru imena f73. Uz šifre sXXX
-iz sheme servis koristi i vXXX.
+SDK prije slanja odbija kombinaciju načina plaćanja `T` i OIB-a primatelja
+(`IllegalArgumentException`, s013/181). Pri prelasku na `T` uklonite OIB pozivom
+`promijeniPodatkeRacuna(racun, NacinPlacanja.T, null)`.
+
+Obje metode TEST provjere uspoređuju cijeli vraćeni `Racun` s poslanim, uključujući poreze,
+naknade i neobvezna polja. Pozitivni v100 traži i isti ID poruke.
+Svaki zapis mora sadržavati jednu šifru i poruku u prostoru imena f73. Uz šifre sXXX iz sheme
+servis koristi i vXXX.
 
 Dohvat radnog vremena provjerava vraćeni OIB i oznaku poslovnog prostora te strogo čita kalendarske
 datume. Nepodudaranje, neispravna struktura provjere ili nemoguć datum uzrokuju `FiskalizacijaException`.

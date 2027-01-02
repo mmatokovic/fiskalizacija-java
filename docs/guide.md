@@ -155,7 +155,8 @@ result with a service error. Calling `ovlasteniOibi()` on that result or an unve
 service rejection and an OIB list raises `FiskalizacijaException`.
 
 On `main`, B2B responses must use plain text for `idZahtjeva` and `prihvacenZahtjev`.
-A nested element raises `FiskalizacijaException` even if the response signature verifies.
+The service ID must be a UUID matching the schema. An invalid UUID or a nested element raises
+`FiskalizacijaException` even if the response signature verifies.
 
 ```java
 var rezultat = client.ovlastenjaFiskalizacije();
@@ -178,7 +179,9 @@ Each document-level `cac:AllowanceCharge` requires exactly one `cbc:ChargeIndica
 `cbc:CopyIndicator` accept only `true`, `false`, `1` or `0`. Tolerant reading reports invalid indicators,
 skips unclassifiable allowances or charges and defaults an invalid copy flag to `false`.
 
-The parser requires exactly one VAT total (BT-110) in the invoice currency. A valid endpoint ID cannot override an invalid Croatian OIB in CompanyID.
+The parser requires exactly one VAT total (BT-110) in the invoice currency. For sellers outside the VAT
+system it reads the OIB from `CompanyID` under `FRE` (BT-32), even with a GLN endpoint (`0088`).
+An OIB endpoint (`9934`) must match the supplied Croatian tax identifier.
 
 For invoices you don't control there is lenient parsing: errors are collected and fields that could not be read
 stay `null`.
@@ -370,9 +373,12 @@ and working-hours lookup the SDK preserves these errors even without `Racun` or 
 Check `potpisOdgovora()` before using raw errors. A signed `s002` gives `RezultatProvjere.Ishod.GRESKE`.
 An unverified response gives `NEPOTVRDEN`. A `vXXX` result without the invoice remains invalid.
 
-On `main`, both TEST check methods require the returned `Racun` to match the submitted OIB, issue time,
-all three parts of the invoice number, total, ZKI, payment method, operator OIB and numbering sequence.
-A positive v100 also requires a matching message ID.
+The SDK rejects payment method `T` with a recipient OIB before sending
+(`IllegalArgumentException`, s013/181). When switching to `T`, clear the OIB with
+`promijeniPodatkeRacuna(racun, NacinPlacanja.T, null)`.
+
+Both TEST check methods compare the entire returned `Racun` with the original, including taxes,
+fees and optional fields. A positive v100 also requires a matching message ID.
 Each result must have one code and message in the f73 namespace. The service uses vXXX in addition to
 the sXXX codes defined in the schema.
 

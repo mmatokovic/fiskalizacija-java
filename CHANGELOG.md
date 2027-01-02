@@ -8,6 +8,12 @@ between minor versions.
 ## [Unreleased]
 
 ### Fixed
+- B2C expects `p005` for invoice data changes and `p004` for working-hours deletion.
+- B2C TEST checks compare the full returned invoice, including taxes and the recipient OIB.
+- B2C rejects payment method `T` with a recipient OIB before sending (s013/181).
+- `UblParser` reads the seller's `FRE` tax ID (BT-32) and rejects conflicting OIBs.
+- B2B responses require a schema-compliant service UUID. TEST examples use a sample IBAN.
+- Consumption tax base amounts are serialized with two decimal places.
 - Standalone Maven consumers can generate invoices and ApplicationResponse with just `fiskalizacija-eracun`.
 - Final invoices reject zero or negative advances even after a later `placeniIznos` call.
 - `RezultatValidacije.sazmiNalaze` and the deprecated findings-only constructor report incomplete
