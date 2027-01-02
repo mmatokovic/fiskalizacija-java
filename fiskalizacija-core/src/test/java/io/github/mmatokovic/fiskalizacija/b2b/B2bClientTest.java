@@ -540,7 +540,10 @@ class B2bClientTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "<eizv:idZahtjeva><eizv:sifra>123</eizv:sifra></eizv:idZahtjeva>"})
+    @ValueSource(strings = {"", "<eizv:idZahtjeva><eizv:sifra>123</eizv:sifra></eizv:idZahtjeva>",
+            "<eizv:idZahtjeva>abc</eizv:idZahtjeva>",
+            "<eizv:idZahtjeva>6c674534-1fa7-6d12-a4b3-a95bbd3fefc3</eizv:idZahtjeva>",
+            "<eizv:idZahtjeva>6c674534-1fa7-4d12-74b3-a95bbd3fefc3</eizv:idZahtjeva>"})
     void neispravanIdZahtjevaJeIznimka(String id) {
         status = 200;
         String ime = "EvidentirajNaplatuOdgovor";

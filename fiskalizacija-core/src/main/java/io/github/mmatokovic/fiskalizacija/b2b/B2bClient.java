@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.regex.Pattern;
 
 /**
  * Klijent za Fiskalizaciju 2.0 (B2B): evidentiranje eRačuna i eIzvještavanje.
@@ -45,6 +46,9 @@ import java.util.function.Predicate;
  * }</pre>
  */
 public final class B2bClient implements AutoCloseable {
+
+    private static final Pattern ID_ZAHTJEVA = Pattern.compile(
+            "[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}", Pattern.CASE_INSENSITIVE);
 
     private final Postavke postavke;
     private final Potpisivac potpisivac;
@@ -326,8 +330,8 @@ public final class B2bClient implements AutoCloseable {
     private static Odgovor odgovor(Element odgovorElement) {
         var o = jedini(odgovorElement, "Odgovor");
         String id = obvezanTekst(o, "idZahtjeva");
-        if (id.isEmpty()) {
-            throw new IllegalArgumentException("Prazan idZahtjeva");
+        if (!ID_ZAHTJEVA.matcher(id).matches()) {
+            throw new IllegalArgumentException("Neispravan idZahtjeva");
         }
         boolean prihvacen = switch (obvezanTekst(o, "prihvacenZahtjev")) {
             case "true", "1" -> true;
