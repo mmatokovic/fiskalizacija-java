@@ -1,6 +1,7 @@
 package io.github.mmatokovic.fiskalizacija.eracun;
 
 import io.github.mmatokovic.fiskalizacija.b2b.PrethodniRacun;
+import io.github.mmatokovic.fiskalizacija.b2b.PrijenosSredstava;
 import io.github.mmatokovic.fiskalizacija.b2b.UblParser;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -136,6 +137,16 @@ class UblGeneratorTest {
     private static ERacun standardniRacun() {
         return racun(StavkaRacuna.sPdv("Proizvod", BigDecimal.ONE, "H87", BigDecimal.valueOf(100),
                 BigDecimal.valueOf(25), "62.20.20"));
+    }
+
+    @Test
+    void neIspisujePodatkeRacuna() {
+        var racun = standardniRacun();
+        assertThat(racun).hasToString("ERacun[...]");
+        assertThat(racun.izdavatelj()).hasToString("Stranka[...]");
+        assertThat(racun.operater()).hasToString("Operater[...]");
+        assertThat(racun.placanje()).hasToString("Placanje[...]");
+        assertThat(new PrijenosSredstava("IBAN", "Naziv", "BIC")).hasToString("PrijenosSredstava[...]");
     }
 
     @Test
@@ -334,6 +345,18 @@ class UblGeneratorTest {
         assertThat(racun.prethodniRacuni()).containsExactly(prvi, drugi);
         assertThat(racun.ukupanIznos().iznosSPdv()).isEqualByComparingTo("131.00");
         assertThat(new String(xml, StandardCharsets.UTF_8)).contains("HR:POVNAK", "HR:PP", ">6.00<");
+    }
+
+    @Test
+    void provjeravaKonacniPlaceniIznos() {
+        var ref = new PrethodniRacun("1-1-1", LocalDate.of(2026, 10, 1));
+        var generator = UblGenerator.za(standardniRacun()).konacniRacun(ref, BigDecimal.valueOf(40));
+        var iznos = UblParser.racun(generator.generiraj()).ukupanIznos();
+        assertThat(iznos.iznosKojiDospijevaZaPlacanje()).isEqualByComparingTo("85");
+        assertThatIllegalArgumentException().isThrownBy(() -> generator.placeniIznos(BigDecimal.valueOf(-40)).generiraj());
+        assertThatIllegalArgumentException().isThrownBy(() -> generator.placeniIznos(BigDecimal.ZERO).generiraj());
+        assertThatIllegalArgumentException().isThrownBy(() -> UblGenerator.za(standardniRacun())
+                .placeniIznos(BigDecimal.ONE.negate()).generiraj());
     }
 
     @Test

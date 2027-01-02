@@ -53,6 +53,11 @@ public record ERacun(
             obvezan(mjesto, "Mjesto");
             obvezan(postanskiBroj, "Poštanski broj");
         }
+
+        @Override
+        public String toString() {
+            return "Stranka[...]";
+        }
     }
 
     public record Operater(
@@ -62,6 +67,11 @@ public record ERacun(
         public Operater {
             obvezan(oznaka, "Oznaka operatera");
             provjeriOib(oib);
+        }
+
+        @Override
+        public String toString() {
+            return "Operater[...]";
         }
     }
 
@@ -73,6 +83,11 @@ public record ERacun(
 
         public Placanje {
             obvezan(iban, "IBAN");
+        }
+
+        @Override
+        public String toString() {
+            return "Placanje[...]";
         }
     }
 
@@ -86,5 +101,10 @@ public record ERacun(
         if (vrijednost == null || vrijednost.isBlank()) {
             throw new IllegalArgumentException(naziv + " ne smije biti prazan");
         }
+    }
+
+    @Override
+    public String toString() {
+        return "ERacun[...]";
     }
 }

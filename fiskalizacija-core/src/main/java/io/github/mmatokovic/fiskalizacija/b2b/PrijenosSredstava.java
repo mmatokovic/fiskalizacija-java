@@ -11,4 +11,9 @@ public record PrijenosSredstava(
         String identifikatorRacunaZaPlacanje,
         String nazivRacunaZaPlacanje,
         String identifikatorPruzateljaPlatnihUsluga) {
+
+    @Override
+    public String toString() {
+        return "PrijenosSredstava[...]";
+    }
 }

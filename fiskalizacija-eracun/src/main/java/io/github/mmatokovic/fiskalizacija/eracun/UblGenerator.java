@@ -314,6 +314,12 @@ public final class UblGenerator {
             stavke.add(povratna);
         }
         var iznosi = Iznosi.izracunaj(stavke, placeno, prilagodbe);
+        if (vrsta != Vrsta.STORNO && iznosi.placeniIznos().signum() < 0) {
+            throw new IllegalArgumentException("Plaćeni iznos ne smije biti negativan");
+        }
+        if (vrsta == Vrsta.KONACNI && iznosi.placeniIznos().signum() == 0) {
+            throw new IllegalArgumentException("Predujam mora biti pozitivan");
+        }
         if (vrsta == Vrsta.STORNO && iznosi.iznosSPdv().signum() >= 0) {
             throw new IllegalArgumentException("Storno predujma zahtijeva negativan iznos");
         }
