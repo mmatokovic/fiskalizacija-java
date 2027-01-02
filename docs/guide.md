@@ -9,6 +9,25 @@ The API uses the Croatian names from the official specification and XSD schemas 
 `Naplata` = payment collection, `Odbijanje` = rejection, `Potpisivac` = signer), so it maps one to one to the
 Porezna uprava documentation.
 
+## Migrating from 0.2.0 to 0.3.0
+
+Use Java 21 or later to build and run the application. Align all SDK module versions.
+For UBL generation and validation, add just `fiskalizacija-eracun`.
+
+The old constructors remain available. When recompiling, update record patterns or switch to
+accessors, for example `if (value instanceof RezultatValidacije r && r.ispravan())`.
+
+| Record | Component count | New components |
+|---|---|---|
+| `Nalaz` | 4 → 5 | `sloj` |
+| `RezultatValidacije` | 1 → 3 | `verzijaHrPravila`, `ishod` |
+| `OvlastenjaFiskalizacije` | 7 → 8 | `greska` |
+| `FiskalizacijaProperties` | 6 → 7 | `alias` after `lozinka` |
+
+Persist and restore all three validation result components. If only findings are available, use
+`RezultatValidacije.sazmiNalaze(nalazi)`. Like the deprecated one-argument constructor, it returns
+`NEISPRAVAN` for findings with errors and `NEPOTPUN` otherwise.
+
 ## B2B
 
 This guide tracks `main`. See the [0.2.0 documentation](https://github.com/mmatokovic/fiskalizacija-java/blob/v0.2.0/README.md)
@@ -241,7 +260,7 @@ Create a fresh `UblGenerator.za(racun)` per document, chain options and call `ge
 | --- | --- |
 | Out of scope (O), cash accounting | `neoporezivo(razlog)`, `obracunPoNaplati()` |
 | Advance (386), reversal (384) | `predujam()`, `stornoPredujma(prethodni)`. Both are fully paid. Use negative quantities for reversals. |
-| Credit note (381), final invoice (380) | `odobrenje(prethodni)`, `konacniRacun(prethodni, predujam)`. Add further references with `prethodniRacun(referenca)`. |
+| Credit note (381), final invoice (380) | `odobrenje(prethodni)`, `konacniRacun(prethodni, predujam)`. The advance must stay positive after any `placeniIznos` call. Add further references with `prethodniRacun(referenca)`. |
 | Allowances and charges | `popust`, `trosak` on S/Z documents or `popustStavke`, `trosakStavke` with a one-based line number |
 | Special charges on S/Z documents | Combine `neoporezivaNaknada`, `povratnaNaknada` and `porezNaPotrosnju`. Use `leasing` for PPMV and `povratnaNaknadaNaStavci` for one separate line. |
 | Additional data | `poslovnaJedinicaPrimatelja`, `narudzbenica`, `ugovor`, `razdoblje`, `prilog` |
@@ -375,7 +394,7 @@ and securely retained SOAP response. These checks also run with request XSD vali
 ## Spring Boot
 
 B2C requires RSA. B2B supports RSA or EC. Without an alias, `izP12` requires exactly one private key.
-On `main`, supply a `Potpisivac` bean with the desired entry. Use the same password for the store and key.
+Set `fiskalizacija.alias=fiskalizacija` or supply a custom `Potpisivac` bean. Use the same password for the store and key.
 
 ```java
 var potpisivac = Potpisivac.izP12(p12, lozinka, "fiskalizacija");
@@ -461,11 +480,11 @@ $env:FISK_P12='C:\path\demo.p12'; $env:FISK_P12_LOZINKA='...'; $env:FISK_OIB='..
 |---|---|
 | [`ValidacijaERacuna`](../fiskalizacija-examples/src/main/java/io/github/mmatokovic/fiskalizacija/primjeri/ValidacijaERacuna.java) | validates an eRačun against UBL XSD, EN 16931 and HR CIUS; needs no certificate |
 | [`EvidentiranjeERacuna`](../fiskalizacija-examples/src/main/java/io/github/mmatokovic/fiskalizacija/primjeri/EvidentiranjeERacuna.java) | validates an issued eRačun and fiscalizes it on the test environment |
-| [`EvidentiranjeNaplate`](../fiskalizacija-examples/src/main/java/io/github/mmatokovic/fiskalizacija/primjeri/EvidentiranjeNaplate.java) | fiscalizes an issued eRačun, then reports payment only after confirmed acceptance |
+| [`EvidentiranjeNaplate`](../fiskalizacija-examples/src/main/java/io/github/mmatokovic/fiskalizacija/primjeri/EvidentiranjeNaplate.java) | requires the XML of an already registered invoice and reports full payment only |
 | [`FiskalizacijaRacuna`](../fiskalizacija-examples/src/main/java/io/github/mmatokovic/fiskalizacija/primjeri/FiskalizacijaRacuna.java) | fiscalizes a Fiskalizacija 1.0 invoice and prints the JIR, ZKI and QR link; also needs `FISK_OZN_POS_PR` |
 
-`ValidacijaERacuna` reads a file or the unmodified bundled invoice. The two B2B examples accept a file
-or substitute `FISK_OIB`, a new number and today’s date in the sample. The B2C example builds its own invoice.
+`ValidacijaERacuna` reads a file or the unmodified bundled invoice. `EvidentiranjeERacuna` accepts a file
+or substitutes `FISK_OIB`, a new number and today’s date in the sample. The B2C example builds its own invoice.
 The three sending examples use the live test settings above.
 
 Run the validator in a separate JVM from the repository root.

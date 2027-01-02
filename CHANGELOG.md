@@ -8,10 +8,18 @@ between minor versions.
 ## [Unreleased]
 
 ### Fixed
+- Standalone Maven consumers can generate invoices and ApplicationResponse with just `fiskalizacija-eracun`.
+- Final invoices reject zero or negative advances even after a later `placeniIznos` call.
+- `RezultatValidacije.sazmiNalaze` and the deprecated findings-only constructor report incomplete
+  validation when there are no errors. [Migration guide](docs/guide.md#migrating-from-020-to-030)
+- The sending examples require successful validation. `EvidentiranjeNaplate` now requires an
+  already registered invoice file and only reports payment.
+- `ERacun`, its nested records and `PrijenosSredstava` omit sensitive fields from `toString()`.
 - Documents issued from 1 January 2027 skip HR CIUS 1.0.4. Until the matching rules are available,
   XSD and EN errors still fail validation and other results are incomplete.
 
 ### Added
+- Spring Boot accepts `fiskalizacija.alias` to select a PKCS#12 private key.
 - `UblOdgovor.odbij` creates a Croatian UBL ApplicationResponse from an existing `Odbijanje`.
 - `UblGenerator` supports multiple previous invoice references and multiple special charges.
 - `UblGenerator` supports reverse charge (AE), out-of-scope supplies (O), cash accounting,

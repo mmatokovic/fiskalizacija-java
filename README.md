@@ -33,6 +33,7 @@ This independent project has no affiliation with Porezna uprava, Fina or APIS IT
 
 PHIVE and HR CIUS versions apply to `fiskalizacija-eracun`. Java 21 is the new minimum on `main`
 and for the next release (0.3.0); Java 17 users should stay on 0.2.0.
+See the [0.3.0 migration guide](docs/guide.md#migrating-from-020-to-030) for changes to record patterns.
 Before 1.0.0, minor releases may change the public API.
 See the [1.x compatibility policy](CONTRIBUTING.md#compatibility-policy-for-1x). The installation snippets below use the latest published release.
 

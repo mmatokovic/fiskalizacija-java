@@ -17,6 +17,25 @@ Oba primjera možete pokrenuti bez certifikata i mrežnog poziva.
 Koristite jedan klijent po konfiguraciji i zatvorite ga pri gašenju aplikacije. U primjerima klijente zatvaramo nakon poziva.
 Za pozive prema `Okruzenje.TEST` koristite ovlašteni testni certifikat. Lozinke i datoteke PKCS#12 čuvajte izvan repozitorija.
 
+## Migracija s 0.2.0 na 0.3.0
+
+Za prevođenje i pokretanje koristite Javu 21 ili noviju. Uskladite verzije svih SDK modula.
+Za izradu i validaciju UBL-a dovoljna je jedna ovisnost, `fiskalizacija-eracun`.
+
+Stari konstruktori ostaju dostupni. Pri ponovnom prevođenju prilagodite obrasce za rastavljanje
+recorda ili koristite pristupne metode poput `if (objekt instanceof RezultatValidacije r && r.ispravan())`.
+
+| Record | Broj komponenti | Nove komponente |
+|---|---|---|
+| `Nalaz` | 4 → 5 | `sloj` |
+| `RezultatValidacije` | 1 → 3 | `verzijaHrPravila`, `ishod` |
+| `OvlastenjaFiskalizacije` | 7 → 8 | `greska` |
+| `FiskalizacijaProperties` | 6 → 7 | `alias` nakon `lozinka` |
+
+Spremite i učitajte sve tri komponente rezultata validacije. Ako imate samo nalaze, koristite
+`RezultatValidacije.sazmiNalaze(nalazi)`. Kao i zastarjeli konstruktor s jednim argumentom,
+vraća `NEISPRAVAN` za nalaze s greškama, inače `NEPOTPUN`.
+
 ## B2B
 
 Vodič prati `main`. Za objavljeno izdanje pogledajte [dokumentaciju 0.2.0](https://github.com/mmatokovic/fiskalizacija-java/blob/v0.2.0/README.md).
@@ -250,7 +269,7 @@ Za svaki dokument izradite novi `UblGenerator.za(racun)`, odaberite opcije i poz
 | --- | --- |
 | Neoporezivo (O), obračun po naplati | `neoporezivo(razlog)`, `obracunPoNaplati()` |
 | Predujam (386), storno (384) | `predujam()`, `stornoPredujma(prethodni)`. Oba dokumenta imaju iznos za plaćanje nula. Za storno koristite negativne količine. |
-| Odobrenje (381), konačni račun (380) | `odobrenje(prethodni)`, `konacniRacun(prethodni, predujam)`. Dodatne reference navedite s `prethodniRacun(referenca)`. |
+| Odobrenje (381), konačni račun (380) | `odobrenje(prethodni)`, `konacniRacun(prethodni, predujam)`. Predujam mora ostati pozitivan i nakon poziva `placeniIznos`. Dodatne reference navedite s `prethodniRacun(referenca)`. |
 | Popusti i troškovi | `popust`, `trosak` na dokumentima S/Z ili `popustStavke`, `trosakStavke` s brojem retka od 1 |
 | Posebne naknade na dokumentima S/Z | Kombinirajte `neoporezivaNaknada`, `povratnaNaknada` i `porezNaPotrosnju`. Za PPMV koristite `leasing`, a za jednu zasebnu stavku `povratnaNaknadaNaStavci`. |
 | Dodatni podaci | `poslovnaJedinicaPrimatelja`, `narudzbenica`, `ugovor`, `razdoblje`, `prilog` |
@@ -383,7 +402,7 @@ Provjerite HTTP status i sigurno spremljen SOAP odgovor. Te provjere rade i kad 
 ## Spring Boot
 
 B2C zahtijeva RSA. B2B podržava RSA ili EC. Bez aliasa `izP12` traži točno jedan privatni ključ.
-Na grani `main` definirajte bean `Potpisivac` sa željenim unosom. Lozinka spremnika i ključa mora biti ista.
+Postavite `fiskalizacija.alias=fiskalizacija` ili definirajte vlastiti bean `Potpisivac`. Lozinka spremnika i ključa mora biti ista.
 
 ```java
 var potpisivac = Potpisivac.izP12(p12, lozinka, "fiskalizacija");
@@ -469,11 +488,11 @@ $env:FISK_P12='C:\putanja\demo.p12'; $env:FISK_P12_LOZINKA='...'; $env:FISK_OIB=
 |---|---|
 | [`ValidacijaERacuna`](../fiskalizacija-examples/src/main/java/io/github/mmatokovic/fiskalizacija/primjeri/ValidacijaERacuna.java) | validira eRačun prema UBL XSD-u, EN 16931 i HR CIUS-u; ne treba certifikat |
 | [`EvidentiranjeERacuna`](../fiskalizacija-examples/src/main/java/io/github/mmatokovic/fiskalizacija/primjeri/EvidentiranjeERacuna.java) | validira izlazni eRačun i fiskalizira ga na testnom okruženju |
-| [`EvidentiranjeNaplate`](../fiskalizacija-examples/src/main/java/io/github/mmatokovic/fiskalizacija/primjeri/EvidentiranjeNaplate.java) | fiskalizira izlazni eRačun pa prijavljuje naplatu tek nakon potvrđenog prihvata |
+| [`EvidentiranjeNaplate`](../fiskalizacija-examples/src/main/java/io/github/mmatokovic/fiskalizacija/primjeri/EvidentiranjeNaplate.java) | zahtijeva XML već evidentiranog računa i prijavljuje samo punu naplatu |
 | [`FiskalizacijaRacuna`](../fiskalizacija-examples/src/main/java/io/github/mmatokovic/fiskalizacija/primjeri/FiskalizacijaRacuna.java) | fiskalizira račun Fiskalizacije 1.0 i ispisuje JIR, ZKI i poveznicu za QR kod; treba i `FISK_OZN_POS_PR` |
 
-`ValidacijaERacuna` čita datoteku ili neizmijenjeni ogledni račun. Dva primjera za B2B primaju datoteku
-ili u ogledni račun unose `FISK_OIB`, novi broj i današnji datum. Primjer za B2C izrađuje vlastiti račun.
+`ValidacijaERacuna` čita datoteku ili neizmijenjeni ogledni račun. `EvidentiranjeERacuna` prima datoteku
+ili u ogledni račun unosi `FISK_OIB`, novi broj i današnji datum. Primjer za B2C izrađuje vlastiti račun.
 Tri primjera koja šalju podatke koriste postavke za testno okruženje navedene iznad.
 
 Iz korijena repozitorija pokrenite validator u zasebnom JVM-u.
