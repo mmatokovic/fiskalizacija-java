@@ -235,7 +235,8 @@ public final class UblGenerator {
         if (osnovica.signum() <= 0 || postotak.signum() <= 0) {
             throw new IllegalArgumentException("Osnovica i postotak moraju biti pozitivni");
         }
-        var iznos = Prilagodba.centi(osnovica).multiply(postotak).movePointLeft(2)
+        osnovica = Prilagodba.centi(osnovica);
+        var iznos = osnovica.multiply(postotak).movePointLeft(2)
                 .setScale(2, java.math.RoundingMode.HALF_UP);
         return naknada(Naknada.PP, iznos, "Porez na potrošnju", osnovica, postotak);
     }

@@ -150,6 +150,15 @@ class UblGeneratorTest {
     }
 
     @Test
+    void osnovicaPorezaNaPotrosnjuImaNajviseDvijeDecimale() {
+        var xml = UblGenerator.za(standardniRacun()).porezNaPotrosnju(new BigDecimal("100.000"), BigDecimal.valueOf(3))
+                .generiraj();
+        var rezultat = ERacunValidator.validiraj(xml);
+        assertThat(rezultat.ispravan()).as("%s", rezultat.nalazi()).isTrue();
+        assertThat(UblParser.racun(xml).ukupanIznos().iznosSPdv()).isEqualByComparingTo("128.00");
+    }
+
+    @Test
     void posebneNaknade() {
         var racun = standardniRacun();
         provjeriPrimjer(UblGenerator.za(racun).neoporezivaNaknada(BigDecimal.TEN, "Turistička pristojba").generiraj(),
