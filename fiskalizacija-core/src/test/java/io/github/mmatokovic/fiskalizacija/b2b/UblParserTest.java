@@ -158,6 +158,24 @@ class UblParserTest {
         assertEquals(new BigDecimal("5.00"), naknada.neto());
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"", "HR"})
+    void izdavateljIzvanPdvMozeKoristitiGln(String prefiks) {
+        var xml = new String(Primjeri.eRacun("eRacun_Nije_u_sustavu_PDV.xml"), StandardCharsets.UTF_8)
+                .replaceFirst("<cbc:CompanyID>", "<cbc:CompanyID>" + prefiks)
+                .replaceFirst("9934\">" + Primjeri.OIB, "0088\">3855123456789");
+        assertEquals(Primjeri.OIB, UblParser.racun(xml.getBytes(StandardCharsets.UTF_8)).izdavatelj().oibPorezniBroj());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"12345678901", "11111111119", ""})
+    void endpointNePrikrivaNeispravanIliProturjecanBt32(String oib) {
+        var xml = new String(Primjeri.eRacun("eRacun_Nije_u_sustavu_PDV.xml"), StandardCharsets.UTF_8)
+                .replaceFirst("<cbc:CompanyID>[^<]+", "<cbc:CompanyID>" + oib).getBytes(StandardCharsets.UTF_8);
+        assertTrue(assertThrows(UblException.class, () -> UblParser.racun(xml)).getMessage().contains("BT-32"));
+        assertNull(UblParser.racun(xml, new ArrayList<>()).izdavatelj().oibPorezniBroj());
+    }
+
     @Test
     void oibSeUzimaIzEndpointIdKadCompanyIdNemaHrPrefiks() {
         String xml = new String(Primjeri.eRacun("eRacun_PDV25.xml"), StandardCharsets.UTF_8)

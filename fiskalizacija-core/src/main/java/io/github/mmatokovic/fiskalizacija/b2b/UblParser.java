@@ -187,7 +187,7 @@ public final class UblParser {
         }
         return new Izdavatelj(
                 c.obvezanTekst(dobavljac, "cac:Party/cac:PartyLegalEntity/cbc:RegistrationName", "BT-27 naziv prodavatelja"),
-                c.oib(dobavljac, "BT-31", "BT-34"),
+                c.oib(dobavljac, true),
                 c.oibOperatera(dobavljac));
     }
 
@@ -198,7 +198,7 @@ public final class UblParser {
         }
         return new Primatelj(
                 c.obvezanTekst(kupac, "cac:Party/cac:PartyLegalEntity/cbc:RegistrationName", "BT-44 naziv kupca"),
-                c.oib(kupac, "BT-48", "BT-49"));
+                c.oib(kupac, false));
     }
 
     private static List<PrijenosSredstava> prijenosiSredstava(Citac c, Element root) {
@@ -475,36 +475,44 @@ public final class UblParser {
             }
         }
 
-        /**
-         * OIB iz {@code PartyTaxScheme/CompanyID} (HR + OIB), kako ga mapira specifikacija; ako ga tamo nema, iz
-         * {@code EndpointID} sheme 9934, gdje ga HR CIUS također zahtijeva.
-         */
-        String oib(Node grupa, String btCompanyId, String btEndpointId) {
-            var tvrtke = cvorovi(grupa, "cac:Party/cac:PartyTaxScheme/cbc:CompanyID[starts-with(normalize-space(.), 'HR')]");
+        String oib(Node grupa, boolean izdavatelj) {
+            String btAdresa = izdavatelj ? "BT-34" : "BT-49";
+            String btPorezni = izdavatelj ? "BT-31" : "BT-48";
             var adrese = cvorovi(grupa, "cac:Party/cbc:EndpointID");
-            if (tvrtke.size() > 1 || adrese.size() > 1) {
-                greske.add("Višestruka vrijednost za " + btCompanyId + " ili " + btEndpointId);
+            var sheme = cvorovi(grupa, "cac:Party/cac:PartyTaxScheme[cbc:CompanyID[starts-with(normalize-space(.), 'HR')]"
+                    + (izdavatelj ? " or cac:TaxScheme/cbc:ID[normalize-space(.)='FRE']" : "") + "]");
+            if (sheme.size() > 1 || adrese.size() > 1) {
+                greske.add("Višestruka vrijednost za porezni identifikator ili " + btAdresa);
                 return null;
             }
-            if (!tvrtke.isEmpty()) {
-                String oib = tvrtke.getFirst().getTextContent().trim().substring(2);
-                if (!Oib.ispravan(oib)) {
-                    greske.add("Neispravan OIB u " + btCompanyId);
-                    return null;
-                }
-                return oib;
-            }
             String endpoint = tekst(grupa, "cac:Party/cbc:EndpointID[@schemeID='9934']");
-            if (endpoint != null) {
-                if (!Oib.ispravan(endpoint)) {
-                    greske.add("Neispravan OIB u " + btEndpointId);
+            String oib;
+            if (!sheme.isEmpty()) {
+                var shema = sheme.getFirst();
+                if (izdavatelj && "FRE".equals(tekst(shema, "cac:TaxScheme/cbc:ID"))) {
+                    btPorezni = "BT-32";
+                }
+                String id = obvezanTekst(shema, "cbc:CompanyID", btPorezni);
+                if (id == null) {
                     return null;
                 }
-                return endpoint;
+                oib = id.startsWith("HR") ? id.substring(2) : id;
+            } else if (endpoint != null) {
+                btPorezni = btAdresa;
+                oib = endpoint;
+            } else {
+                greske.add("OIB nije pronađen ni u " + btPorezni + " ni u " + btAdresa);
+                return null;
             }
-            greske.add("OIB nije pronađen ni u " + btCompanyId + " (CompanyID s HR prefiksom) ni u "
-                    + btEndpointId + " (EndpointID sa schemeID 9934)");
-            return null;
+            if (!Oib.ispravan(oib)) {
+                greske.add("Neispravan OIB u " + btPorezni);
+                return null;
+            }
+            if (endpoint != null && !endpoint.equals(oib)) {
+                greske.add("Različiti OIB-i u " + btPorezni + " i " + btAdresa);
+                return null;
+            }
+            return oib;
         }
 
         String oibOperatera(Node dobavljac) {
