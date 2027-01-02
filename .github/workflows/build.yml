@@ -29,6 +29,7 @@ jobs:
         if: matrix.java == 21
         run: git ls-files -z '*.java' | xargs -0 java .github/scripts/CheckRecordLayout.java
       - run: ./mvnw -B -ntp clean verify
+      - run: python3 .github/scripts/check_consumer.py
       - run: python3 .github/scripts/check_ubl.py
       - name: Check JDK-only core bytecode
         run: jdeps --list-deps fiskalizacija-core/target/fiskalizacija-core-*-SNAPSHOT.jar

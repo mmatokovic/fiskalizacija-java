@@ -21,6 +21,22 @@
             <version>${project.version}</version>
         </dependency>
         <dependency>
+            <groupId>com.helger.commons</groupId>
+            <artifactId>ph-jaxb-adapter</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.helger.commons</groupId>
+            <artifactId>ph-jaxb</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.helger.commons</groupId>
+            <artifactId>ph-xml</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.helger.phive</groupId>
+            <artifactId>phive-xml</artifactId>
+        </dependency>
+        <dependency>
             <groupId>com.helger.phive.rules</groupId>
             <artifactId>phive-rules-eracun</artifactId>
         </dependency>

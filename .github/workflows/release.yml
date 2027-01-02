@@ -33,6 +33,7 @@ jobs:
       - run: ./mvnw -B -ntp -Drevision="$VERSION" clean verify
         env:
           VERSION: ${{ steps.tag.outputs.version }}
+      - run: python3 .github/scripts/check_consumer.py
 
   upload:
     needs: verify
