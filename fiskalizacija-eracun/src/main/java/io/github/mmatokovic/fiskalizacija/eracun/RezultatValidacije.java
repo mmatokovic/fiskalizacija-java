@@ -23,10 +23,20 @@ public record RezultatValidacije(
         }
     }
 
-    /** Sažima zadane nalaze bez provjere izvršenih slojeva. */
+    /** @deprecated Koristite {@link #sazmiNalaze(List)} ili sačuvajte sve tri komponente rezultata. */
+    @Deprecated
     public RezultatValidacije(List<Nalaz> nalazi) {
-        this(nalazi, null, nalazi.stream().anyMatch(n -> n.razina() == Nalaz.Razina.GRESKA)
-                ? Ishod.NEISPRAVAN : Ishod.ISPRAVAN);
+        this(nalazi, null, ishodNalaza(nalazi));
+    }
+
+    /** Bez podatka o dovršenosti validacije nalazi bez grešaka daju ishod NEPOTPUN. */
+    public static RezultatValidacije sazmiNalaze(List<Nalaz> nalazi) {
+        return new RezultatValidacije(nalazi, null, ishodNalaza(nalazi));
+    }
+
+    private static Ishod ishodNalaza(List<Nalaz> nalazi) {
+        return nalazi.stream().anyMatch(n -> n.razina() == Nalaz.Razina.GRESKA)
+                ? Ishod.NEISPRAVAN : Ishod.NEPOTPUN;
     }
 
     public enum Ishod {

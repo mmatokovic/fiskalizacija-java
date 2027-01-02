@@ -29,6 +29,7 @@ class ERacunValidatorTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"eRacun_PDV25.xml", "Odobrenje.xml"})
+    @SuppressWarnings("deprecation")
     void biraPravilaPremaDatumuDokumenta(String ime) {
         var predlozak = primjer(ime).replaceFirst("<cbc:IssueDate>[^<]+", "<cbc:IssueDate>2026-12-31");
         var novi = predlozak.replaceFirst("2026-12-31", "2027-01-01");
@@ -36,6 +37,10 @@ class ERacunValidatorTest {
         assertEquals(RezultatValidacije.Ishod.NEPOTPUN, r.ishod());
         assertNull(r.verzijaHrPravila());
         assertFalse(r.ispravan());
+        var nalazi = List.copyOf(r.nalazi());
+        assertEquals(r, new RezultatValidacije(nalazi, r.verzijaHrPravila(), r.ishod()));
+        assertEquals(r, RezultatValidacije.sazmiNalaze(nalazi));
+        assertEquals(r, new RezultatValidacije(nalazi));
         assertTrue(r.upozorenja().stream().anyMatch(n -> n.sloj() == Nalaz.Sloj.HR_CIUS && n.poruka().contains("2027")));
         assertTrue(ERacunValidator.validiraj(predlozak.getBytes(StandardCharsets.UTF_8)).ispravan());
     }
@@ -89,7 +94,8 @@ class ERacunValidatorTest {
         var nalazi = List.of(new Nalaz(Nalaz.Razina.GRESKA, null, "x", null));
         assertThrows(IllegalArgumentException.class,
                 () -> new RezultatValidacije(nalazi, null, RezultatValidacije.Ishod.ISPRAVAN));
-        assertFalse(new RezultatValidacije(nalazi).ispravan());
+        assertEquals(RezultatValidacije.Ishod.NEISPRAVAN, RezultatValidacije.sazmiNalaze(nalazi).ishod());
+        assertEquals(RezultatValidacije.Ishod.NEPOTPUN, RezultatValidacije.sazmiNalaze(List.of()).ishod());
     }
 
     @Test
