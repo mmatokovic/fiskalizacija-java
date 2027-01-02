@@ -4,8 +4,11 @@ import io.github.mmatokovic.fiskalizacija.Okruzenje;
 import io.github.mmatokovic.fiskalizacija.PotpisOdgovora;
 import io.github.mmatokovic.fiskalizacija.Potpisivac;
 import io.github.mmatokovic.fiskalizacija.b2b.B2bClient;
+import io.github.mmatokovic.fiskalizacija.b2b.Racun;
 import io.github.mmatokovic.fiskalizacija.b2b.Rezultat;
+import io.github.mmatokovic.fiskalizacija.b2b.UblParser;
 import io.github.mmatokovic.fiskalizacija.b2c.B2cClient;
+import io.github.mmatokovic.fiskalizacija.eracun.ERacunValidator;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -60,6 +63,15 @@ final class TestnoOkruzenje {
                 .replaceFirst("<cbc:IssueDate>[^<]+", "<cbc:IssueDate>" + danas)
                 .replaceFirst("<cbc:DueDate>[^<]+", "<cbc:DueDate>" + danas.plusDays(30))
                 .getBytes(StandardCharsets.UTF_8);
+    }
+
+    static Racun validirajIProcitaj(byte[] xml) {
+        var rezultat = ERacunValidator.validiraj(xml);
+        rezultat.nalazi().forEach(n -> System.out.println(n.pravilo() + " " + n.poruka()));
+        if (!rezultat.ispravan()) {
+            throw new IllegalStateException("Ishod validacije " + rezultat.ishod());
+        }
+        return UblParser.racun(xml);
     }
 
     static String primjer() {

@@ -1,8 +1,6 @@
 package io.github.mmatokovic.fiskalizacija.primjeri;
 
-import io.github.mmatokovic.fiskalizacija.b2b.UblParser;
 import io.github.mmatokovic.fiskalizacija.eracun.ERacun;
-import io.github.mmatokovic.fiskalizacija.eracun.ERacunValidator;
 import io.github.mmatokovic.fiskalizacija.eracun.KategorijaPdv;
 import io.github.mmatokovic.fiskalizacija.eracun.StavkaRacuna;
 import io.github.mmatokovic.fiskalizacija.eracun.UblGenerator;
@@ -27,12 +25,7 @@ public final class IzradaERacuna {
             throw new IllegalArgumentException("Navedite putanju nove XML datoteke");
         }
         var xml = primjer();
-        var rezultat = ERacunValidator.validiraj(xml);
-        rezultat.nalazi().forEach(n -> System.out.println(n.pravilo() + " " + n.poruka()));
-        if (!rezultat.ispravan()) {
-            throw new IllegalStateException("Ishod validacije " + rezultat.ishod());
-        }
-        var racun = UblParser.racun(xml);
+        var racun = TestnoOkruzenje.validirajIProcitaj(xml);
         Files.write(Path.of(args[0]), xml, StandardOpenOption.CREATE_NEW);
         System.out.println(racun.brojDokumenta() + " " + racun.ukupanIznos().iznosSPdv() + " " + racun.valuta());
     }
