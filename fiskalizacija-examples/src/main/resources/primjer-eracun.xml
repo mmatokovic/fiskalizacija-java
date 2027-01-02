@@ -74,7 +74,7 @@
 		<cbc:InstructionNote>Opis plaćanja</cbc:InstructionNote>
 		<cbc:PaymentID>HR00 123456</cbc:PaymentID>
 		<cac:PayeeFinancialAccount>
-			<cbc:ID>HRXXXXXXXXXXXXXXXX</cbc:ID>
+			<cbc:ID>HR1210010051863000160</cbc:ID>
 		</cac:PayeeFinancialAccount>
 	</cac:PaymentMeans>
 	<cac:TaxTotal>

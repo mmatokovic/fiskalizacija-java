@@ -39,7 +39,7 @@ public final class IzradaERacuna {
                         "Osnovano na trgovačkom sudu, temeljni kapital"),
                 new ERacun.Stranka("Tvrtka B d.o.o.", "11111111119", "Ulica 2", "RIJEKA", "51000", null),
                 new ERacun.Operater("Operater1", "12345678903"),
-                new ERacun.Placanje("HRXXXXXXXXXXXXXXXX", "Opis plaćanja", "HR00 123456"), List.of(stavka));
+                new ERacun.Placanje("HR1210010051863000160", "Opis plaćanja", "HR00 123456"), List.of(stavka));
         return UblGenerator.generirajPrijenosPorezneObveze(racun, "Prijenos porezne obveze čl...");
     }
 }

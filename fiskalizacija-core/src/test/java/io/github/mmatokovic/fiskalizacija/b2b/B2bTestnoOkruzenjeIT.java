@@ -80,6 +80,7 @@ class B2bTestnoOkruzenjeIT {
         String xml = new String(Primjeri.eRacun("eRacun_PDV25.xml"), StandardCharsets.UTF_8)
                 .replaceFirst("<cbc:ID>1-P1-1</cbc:ID>", "<cbc:ID>" + broj + "</cbc:ID>")
                 .replaceFirst("<cbc:IssueDate>[^<]+</cbc:IssueDate>", "<cbc:IssueDate>" + danas() + "</cbc:IssueDate>")
+                .replace("HRXXXXXXXXXXXXXXXX", "HR1210010051863000160")
                 .replace(Primjeri.OIB, "@PRODAVATELJ@")
                 .replace(DRUGA_STRANA, kupac)
                 .replace("@PRODAVATELJ@", prodavatelj);

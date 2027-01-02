@@ -15,7 +15,7 @@ class ConsumerIT {
                 new ERacun.Stranka("A d.o.o.", "12345678903", "Ulica 1", "Zagreb", "10000", "Trgovački sud"),
                 new ERacun.Stranka("B d.o.o.", "11111111119", "Ulica 2", "Rijeka", "51000", null),
                 new ERacun.Operater("Operater1", "12345678903"),
-                new ERacun.Placanje("HRXXXXXXXXXXXXXXXX", "Opis", "HR00 123456"), List.of(stavka));
+                new ERacun.Placanje("HR1210010051863000160", "Opis", "HR00 123456"), List.of(stavka));
         var xml = UblGenerator.generiraj(racun);
         if (!racun.broj().equals(UblParser.racun(xml).brojDokumenta()) || !ERacunValidator.validiraj(xml).ispravan()) {
             throw new AssertionError("Invoice");
